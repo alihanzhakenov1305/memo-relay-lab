@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "source": "SIMULATED",
+  "network": "TESTNET",
+  "walletBuild": "fixture 1.0.0",
+  "status": "CONFIRMED",
+  "amountZatoshi": "100000",
+  "memoText": "MRL-20261212-A-X",
+  "memoEncoding": "WALLET_TEXT",
+  "blockHeight": 4737005,
+  "confirmations": 2
+}

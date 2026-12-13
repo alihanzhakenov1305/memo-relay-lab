@@ -1,0 +1,17 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+observation.json
+.env*
+*.tmp
+expected.json
+identity.txt
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+/A/
+/B/
+*.seed
+ops-private/

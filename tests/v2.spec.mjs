@@ -1,0 +1,319 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const vectors = JSON.parse(await readFile(new URL('../fixtures/zip321.json', import.meta.url), 'utf8'));
+const memo = 'MRL-20261212-A-B';
+const observation = {
+  schemaVersion: 1,
+  network: 'TESTNET',
+  source: 'SIMULATED',
+  status: 'CONFIRMED',
+  walletBuild: 'Zodl 1.0.0',
+  amountZatoshi: '100000',
+  memoText: 'MRL-12-A-B XYZ ',
+  txid: 'ab'.repeat(32),
+};
+const unexpected = new WeakMap();
+const button = (page, name) => page.getByRole('button', { name });
+test.beforeEach(async ({ page, context }) => {
+  const violations = [];
+  unexpected.set(page, violations);
+  page.on('pageerror', (e) => violations.push(e.message));
+  page.on('websocket', () => violations.push('socket'));
+  await context.route('**/*', async (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (
+      url.origin !== 'http://127.0.0.1:4178' ||
+      url.search ||
+      r.method() !== 'GET' ||
+      r.postData() ||
+      !/^\/(?:assets\/[a-z0-9_.-]+\.(?:css|js|wasm)|favicon\.ico)?$/i.test(url.pathname)
+    ) {
+      violations.push('unexpected request');
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await button(page, 'Demo Pass').click();
+});
+test.afterEach(async ({ page }) => {
+  expect(unexpected.get(page)).toEqual([]);
+  expect(
+    await page.evaluate(async () => [
+      localStorage.length,
+      sessionStorage.length,
+      document.cookie,
+      (await indexedDB.databases()).length,
+      (await navigator.serviceWorker.getRegistrations()).length,
+      (await caches.keys()).length,
+    ]),
+  ).toEqual([0, 0, '', 0, 0, 0]);
+});
+async function download(page, name) {
+  const waiting = page.waitForEvent('download');
+  await button(page, name).click();
+  return readFile(await (await waiting).path(), 'utf8');
+}
+async function drop(page, data) {
+  await page.locator('.obs-top').evaluate((el, raw) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([raw], 'observation.json', { type: 'application/json' }));
+    for (const type of ['dragover', 'drop'])
+      el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, JSON.stringify(data));
+}
+async function fits(page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+for (const width of [1440, 375]) {
+  test.describe(width + 'px', () => {
+    test.use({
+      viewport: { width, height: width === 375 ? 812 : 1050 },
+      isMobile: width === 375,
+      hasTouch: width === 375,
+    });
+    test('inspect every preset locally without changing the request', async ({ page }) => {
+      await button(page, 'ZIP-321 Inspector').click();
+      const panel = page.locator('.inspection');
+      await expect(panel).toContainText('100000 zatoshi');
+      await expect(panel).toContainText('16 bytes');
+      await expect(panel).toContainText('orchard · Orchard-only');
+      await expect(panel).toContainText('Allowed format');
+      await fits(page);
+      if (width === 1440)
+        await page.screenshot({
+          path: fileURLToPath(new URL('../screenshots/v2-inspector.png', import.meta.url)),
+          fullPage: true,
+        });
+      await button(page, 'Multiple recipients').click();
+      await expect(panel).toContainText('✓ Valid');
+      await expect(panel).toContainText('Blocked');
+      await expect(panel).toContainText('MULTIPLE_RECIPIENTS');
+      await expect(panel.locator('.recipient')).toHaveCount(2);
+      await expect(panel).toContainText('12345600000 zatoshi');
+      await expect(panel).toContainText('unicode memo');
+      await fits(page);
+      for (const [name, error] of [
+        ['Bad address checksum', 'INVALID_ADDRESS'],
+        ['513-byte', 'MEMO_TOO_LONG'],
+        ['Transparent with', 'TRANSPARENT_MEMO'],
+        ['Unknown required', 'UNKNOWN_REQUIRED_PARAMETER'],
+        ['Duplicate parameter', 'DUPLICATE_PARAMETER'],
+        ['Base64URL padding', 'INVALID_MEMO_BASE64URL'],
+      ]) {
+        await button(page, name).click();
+        await expect(panel).toContainText(error);
+        await expect(panel).toContainText('Invalid');
+      }
+      await panel.locator('textarea').fill(vectors.derived[5].uri);
+      await expect(panel).toContainText('512 bytes');
+      await expect(panel).toContainText('Blocked');
+      await expect(page.locator('a[href^="zcash:"], .inspection img')).toHaveCount(0);
+      await button(page, 'Workbench').click();
+      await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+      await expect(page.getByLabel('Memo code', { exact: true })).toHaveValue(memo);
+    });
+    test('drop, compare, preview exact exports, record two rows and clear on reload', async ({ page }) => {
+      await fits(page);
+      await button(page, 'Record Run to Matrix').click();
+      await drop(page, observation);
+      await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
+      await expect(page.locator('.diff del').first()).toBeVisible();
+      await expect(page.locator('.diff mark').last()).toContainText('␠');
+      await page.getByText('Preview Redacted Output', { exact: true }).click();
+      const pre = page.locator('.report pre');
+      await expect(pre).toContainText('MEMO_MISMATCH');
+      const preview = await pre.textContent();
+      expect(await download(page, 'Download Redacted Report')).toBe(preview);
+      await expect(pre).toContainText('MEMO_MISMATCH');
+      expect(await pre.textContent()).not.toBe(preview);
+      await button(page, /^Markdown$/).click();
+      const md = await pre.textContent();
+      await button(page, 'Copy GitHub Issue').click();
+      await expect(page.getByText('Redacted issue copied.')).toBeVisible();
+      expect((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(md);
+      await fits(page);
+      await button(page, 'Record Run to Matrix').click();
+      await button(page, /^Matrix/).click();
+      await expect(page.locator('.log tbody tr')).toHaveCount(2);
+      const table = await download(page, 'Redacted Markdown Table');
+      const json = await download(page, 'Redacted JSON');
+      expect(JSON.parse(json)[1]).toMatchObject({
+        walletBuild: 'Zodl 1.0.0',
+        source: 'SIMULATED',
+        mismatchCode: 'MEMO_MISMATCH',
+      });
+      for (const text of [table, json, preview, md]) {
+        expect(text).toContain('SIMULATED');
+        for (const s of [
+          memo,
+          observation.memoText,
+          observation.txid,
+          vectors.addresses.U,
+          'zcash:',
+          '100000',
+        ])
+          expect(text).not.toContain(s);
+      }
+      await fits(page);
+      await page.reload();
+      await button(page, /^Matrix/).click();
+      await expect(page.locator('.log')).toContainText('0 runs');
+    });
+    test('blocks paste, typed keys, leaked files and malformed schemas', async ({ page }) => {
+      const input = page.getByLabel('Memo code', { exact: true });
+      const secret = 'uviewtest1example';
+      await input.fill(secret);
+      await expect(page.getByRole('alert')).toContainText('Privacy warning');
+      await expect(input).toHaveValue(memo);
+      await page.evaluate(() => navigator.clipboard.writeText('test '.repeat(12)));
+      await input.selectText();
+      await input.press('Control+v');
+      await expect(input).toHaveValue(memo);
+      await drop(page, { ...observation, unknown: { deep: secret } });
+      await expect(page.getByRole('alert')).toContainText('Privacy warning');
+      await drop(page, { ...observation, amountZatoshi: 1 });
+      await expect(page.getByRole('alert')).toContainText('unsigned integer string');
+      await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+      await page.locator('#observation-file').setInputFiles({
+        name: 'private.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('secret-extended-key-example'),
+      });
+      await expect(page.getByRole('alert')).toContainText('Privacy warning');
+      await expect(page.locator('body')).not.toContainText(secret);
+    });
+    test('watcher command updates exactly and refuses unsafe codes', async ({ page }) => {
+      await page.getByText('Local watcher command', { exact: true }).click();
+      const code = page.locator('.handoff code');
+      await expect(code).toContainText('--amount-zatoshi 100000 --memo ' + memo);
+      await page.locator('.request-row input').first().fill('0.00000001');
+      await page.getByLabel('Memo code', { exact: true }).fill('MRL-TEST');
+      if (!(await code.isVisible())) await page.getByText('Local watcher command', { exact: true }).click();
+      await expect(code).toContainText('--amount-zatoshi 1 --memo MRL-TEST');
+      await button(page, 'Copy command').click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await code.textContent());
+      await expect(code).not.toContainText(vectors.addresses.U);
+      await fits(page);
+      await page.getByLabel('Memo code', { exact: true }).fill('X;echo');
+      await expect(code).toHaveCount(0);
+      await expect(page.getByRole('img')).toHaveCount(0);
+    });
+  });
+}
+test('empty, missing, non-UTF-8, pending and duplicate observations stay distinct', async ({ page }) => {
+  await drop(page, { ...observation, memoText: '' });
+  await expect(page.getByTestId('memo-diff')).toContainText('(empty)');
+  await drop(page, { ...observation, memoText: undefined });
+  await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+  await expect(page.locator('.codes')).toContainText('MEMO_MISSING');
+  await drop(page, { ...observation, txid: undefined, memoText: undefined, memoBase64url: '_w' });
+  await expect(page.locator('.comparison')).toContainText('Non-UTF-8');
+  await drop(page, { ...observation, status: 'PENDING' });
+  await expect(page.getByTestId('verdict')).toHaveText('PENDING');
+  await drop(page, { ...observation, matchCount: 2 });
+  await expect(page.getByTestId('verdict')).toHaveText('DUPLICATE');
+});
+// Synthetic ZIP-316 containers with zero-filled receiver bytes. Decoder tests
+// only. Never confirm ownership, produce a live QR or use these for payment.
+const zeroOrchard =
+  'utest176pe5f3x3gh38t9lkyevvh5xjxtyje7fux2ltc8axm3hqnl2ch6ulyr0sc94sgcl96l83fk3esswvd99alrt5karjvrenvk93cfgesnn';
+test('blank CSV evidence stays unavailable through the report, then resolves after enhance', async ({
+  page,
+}) => {
+  await button(page, 'New Live Test').click();
+  await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
+  await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
+  const unavailable = {
+    ...observation,
+    source: 'LOCAL_WATCHER',
+    walletBuild: 'zcash-devtool@8e760fe8',
+    memoText: undefined,
+    txid: undefined,
+    matchCount: 1,
+    reason: 'CSV_MEMO_UNAVAILABLE',
+    expected: { amountZatoshi: '100000', memoText: 'MRL-FAKE' },
+  };
+  for (const status of ['PENDING', 'NEEDS_RECHECK']) {
+    await drop(page, { ...unavailable, status });
+    await expect(page.getByTestId('verdict')).toHaveText(status);
+    await expect(page.locator('.observation-data')).toContainText('Memo unavailable');
+    await expect(page.locator('.comparison')).toContainText('Not observed');
+    await expect(page.locator('.codes')).toContainText('CSV_MEMO_UNAVAILABLE');
+    await expect(page.getByTestId('memo-diff')).toHaveCount(0);
+  }
+  const body = await download(page, 'Download Redacted Report');
+  expect(body).not.toContain('MRL-FAKE');
+  expect(JSON.parse(body)).toMatchObject({
+    verdict: { codes: ['CSV_MEMO_UNAVAILABLE'] },
+    observation: { memoEncoding: null },
+    fingerprints: { observationMemo: null },
+  });
+  await drop(page, { ...unavailable, reason: 'EXACT_CSV_OUTPUT', memoText: 'MRL-FAKE' });
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+});
+test('tabs show keyboard focus only and the mismatch preset uses a neutral selection', async ({ page }) => {
+  await expect(page.locator('.request-row small')).toHaveText('100000 zatoshi');
+  await page.getByText('Parsed ZIP-321', { exact: true }).click();
+  await expect(page.locator('.inline-actions dt', { hasText: /^zatoshi$/ })).toBeVisible();
+  const scenario = button(page, /Simulated Mismatch/);
+  await scenario.click();
+  await expect(scenario).toHaveCSS('background-color', 'rgb(234, 234, 230)');
+  for (const tab of await page.locator('.tabs button').all()) {
+    await tab.click();
+    await expect(tab).toHaveCSS('outline-style', 'none');
+  }
+  await page.keyboard.press('Shift+Tab');
+  const inspector = button(page, 'ZIP-321 Inspector');
+  await expect(inspector).toBeFocused();
+  await expect(inspector).toHaveCSS('outline-style', 'solid');
+  await inspector.press('Enter');
+  await expect(page.locator('.inspection')).toContainText('100000 zatoshi');
+});
+const mixed =
+  'utest1hjwenp6dvvg9m5vmu40mdh49ka38ljt652g8rlns7mvwhw2yk2zvfchg7537zh6ykpg7rs06998pzmg995lhamtlzsnhfayeq5mvrzavtqlc537utg9k87n8wdy9lfggkfc5z8s4cd3';
+test('composite UA shows every known receiver and is blocked by policy', async ({ page }) => {
+  await button(page, 'ZIP-321 Inspector').click();
+  await page.locator('.inspection textarea').fill('zcash:' + mixed + '?amount=1&memo=QQ');
+  await expect(page.locator('.checks')).toContainText('✓ Valid');
+  await expect(page.locator('.inspection')).toContainText('NOT_ORCHARD_ONLY');
+  await expect(page.locator('.recipient')).toContainText('orchard + p2pkh');
+});
+for (const width of [1440, 320]) {
+  test('manual entry and watcher provenance without a live handoff at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await button(page, 'New Live Test').click();
+    await page.getByText('Request details & URI inspector', { exact: true }).click();
+    await page
+      .getByRole('textbox', { name: 'ZIP-321 URI', exact: true })
+      .fill('zcash:' + zeroOrchard + '?amount=1&memo=QQ');
+    await button(page, 'Validate and use request').click();
+    await expect(page.getByRole('alert')).toContainText('Inspection only');
+    await expect(page.getByLabel('Orchard-only Testnet address')).toBeEmpty();
+    await button(page, 'New Live Test').click();
+    await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
+    await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
+    await page.getByText('Enter wallet B data manually').click();
+    await page.getByLabel('Wallet build', { exact: true }).fill('Zingo PC 3.0.0');
+    await page.getByLabel('Observed amount (TAZ)').fill('0.001');
+    await page.getByLabel('Observed memo').fill('MRL-FAKE');
+    await button(page, 'Apply observation').click();
+    await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+    await expect(page.locator('.tag')).toHaveText('MANUAL_WALLET');
+    await fits(page);
+    await page.getByLabel('Observed memo').fill('');
+    await page.getByLabel('Wallet explicitly shows an empty memo').check();
+    await button(page, 'Apply observation').click();
+    await expect(page.getByTestId('memo-diff')).toContainText('empty');
+    await drop(page, { ...observation, source: 'LOCAL_WATCHER', memoText: 'MRL-FAKE' });
+    await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+    await expect(page.locator('.tag')).toHaveText('LOCAL_WATCHER');
+    await expect(page.getByRole('img')).toHaveCount(0);
+    await expect(button(page, 'Copy URI')).toHaveCount(0);
+    await fits(page);
+  });
+}

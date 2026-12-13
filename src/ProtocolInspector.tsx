@@ -1,0 +1,140 @@
+import { useMemo, useState } from 'react';
+import { requireOrchardTestnet, validZipAddress, receiverSummary } from './address';
+import { inspect, presets } from './inspector';
+import { memoToText, type Payment } from './zip321';
+import { visible } from './diff';
+
+const hints: Record<string, string> = {
+  INVALID_ADDRESS: 'WASM could not validate the address or checksum.',
+  MEMO_TOO_LONG: 'Decoded memo exceeds the 512-byte limit.',
+  TRANSPARENT_MEMO: 'A transparent address cannot receive a shielded memo.',
+  UNKNOWN_REQUIRED_PARAMETER: 'An unrecognized req- field invalidates the request.',
+  DUPLICATE_PARAMETER: 'Each parameter may appear once per recipient index.',
+  INVALID_MEMO_BASE64URL: 'Use canonical Base64URL without = padding.',
+  MULTIPLE_RECIPIENTS: 'The lab accepts one recipient per run.',
+  NOT_ORCHARD_TESTNET: 'Use an Orchard-only Testnet Unified Address.',
+  UNSUPPORTED_ASSET: 'This decoder does not implement custom assets.',
+};
+function Recipient({ p, index }: { p: Payment; index: number }) {
+  const { type, receivers, orchardOnly } = receiverSummary(p.address);
+  let memo = 'Absent';
+  if (p.memo) {
+    try {
+      memo = memoToText(p.memo) || '(empty)';
+    } catch {
+      memo = 'Binary · invalid UTF-8';
+    }
+  }
+  return (
+    <section className="recipient">
+      <div className="micro">
+        RECIPIENT {String(index + 1).padStart(2, '0')} · {type.toUpperCase()}
+      </div>
+      <dl>
+        <dt>Address</dt>
+        <dd>{p.address}</dd>
+        <dt>WASM receivers</dt>
+        <dd>
+          {receivers.join(' + ') || 'Unknown'}
+          {orchardOnly && ' · Orchard-only'}
+          {type === 'unified' && !orchardOnly && ' · known types only'}
+        </dd>
+        <dt>Amount</dt>
+        <dd>{p.amount !== undefined ? p.amount.toString() + ' zatoshi' : 'Unspecified'}</dd>
+        <dt>Memo · UTF-8</dt>
+        <dd>{memo}</dd>
+        <dt>Memo length</dt>
+        <dd>{p.memo ? p.memo.length + ' bytes' : '—'}</dd>
+        {p.memo && visible(memo) !== memo && (
+          <>
+            <dt>Whitespace</dt>
+            <dd>{visible(memo)}</dd>
+          </>
+        )}
+        {p.label !== undefined && (
+          <>
+            <dt>Label</dt>
+            <dd>{p.label}</dd>
+          </>
+        )}
+        {p.message !== undefined && (
+          <>
+            <dt>Message</dt>
+            <dd>{p.message}</dd>
+          </>
+        )}
+      </dl>
+    </section>
+  );
+}
+export function Inspector() {
+  const [uri, setUri] = useState<string>(presets[0][1]);
+  const result = useMemo(() => uri && inspect(uri, validZipAddress, requireOrchardTestnet), [uri]);
+  return (
+    <>
+      <section className="intro">
+        <div className="eyebrow">
+          <span /> READ-ONLY / WASM
+        </div>
+        <h1>ZIP-321 inspector</h1>
+        <p>Paste a payment URI or try a simulated case. Inspection leaves the current run untouched.</p>
+      </section>
+      <div className="inspector panel">
+        <nav aria-label="Simulated cases">
+          <div className="micro">SIMULATED CASES</div>
+          {presets.map(([name, value], i) => (
+            <button key={name} className="choice" aria-pressed={value === uri} onClick={() => setUri(value)}>
+              <span className="mono">0{i + 1}</span>
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="inspection">
+          <label className="field">
+            ZIP-321 URI
+            <textarea
+              className="mono"
+              autoComplete="off"
+              spellCheck={false}
+              rows={4}
+              maxLength={131072}
+              value={uri}
+              onChange={(e) => setUri(e.target.value)}
+            />
+          </label>
+          {result && (
+            <>
+              <div className="checks" aria-live="polite">
+                <div>
+                  <strong>ZIP-321 Protocol Validity</strong>
+                  <span className={result.error ? 'error' : 'address-ok'}>
+                    {result.error === 'UNSUPPORTED_ASSET'
+                      ? 'Unsupported'
+                      : result.error
+                        ? 'Invalid'
+                        : '✓ Valid'}
+                  </span>
+                </div>
+                <div>
+                  <strong>Single-Recipient NU8 App Policy</strong>
+                  <span>{result.policy ? 'Blocked' : '✓ Allowed format'}</span>
+                </div>
+              </div>
+              {(result.error || result.policy) && (
+                <p className={result.error ? 'error' : 'field-note'}>
+                  <code>{result.error || result.policy}</code> {hints[result.error || result.policy!]}
+                </p>
+              )}
+              {result.payments.map((p, i) => (
+                <Recipient key={i} p={p} index={i} />
+              ))}
+            </>
+          )}
+          <p className="field-note">
+            Format checks only. Wallet ownership, spendability and delivery remain unverified.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}

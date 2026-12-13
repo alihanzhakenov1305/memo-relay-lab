@@ -1,0 +1,99 @@
+export const BLOCKED =
+  'Privacy warning — possible seed phrase or private/viewing key. Input blocked. Use test data only.';
+const key =
+  /(?:u(?:i|f)?view|secret-extended-key|secret-spending-key|zxviews?|zviews?|(?:x|t|y|z)prv|-----BEGIN [\w ]*PRIVATE KEY|(?:private|spending|viewing)[_ -]?key\s*[:=]|(?:mnemonic|seed(?: phrase)?)\s*[:=])/i;
+const sensitiveJsonField =
+  /"(?:seed(?:[_ -]?(?:phrase|words))?|mnemonic|(?:spending|private|viewing|secret)[_ -]?key|ufvk)"\s*:/i;
+const wif = /(?:^|[^a-zA-Z0-9])[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}(?![a-zA-Z0-9])/;
+const phrase = /(?:^|[^\p{L}])(?:\p{L}{1,12}[\s,]+){11}\p{L}{1,12}(?!\p{L})/u;
+const secretField =
+  /^(?:seed(?:phrase|words)?|mnemonic|privatekey|secretkey|spendingkey|viewingkey|ufvk|usk|sk|xprv)$/i;
+export const addressPattern =
+  /^(?:u(?:test|regtest)?1|z(?:test)?s(?:apling)?1|tex(?:test)?1|t[13m2])[a-z0-9]{24,}$/i;
+
+// Conservative pattern check, never derive or validate key material.
+export function looksPrivate(value: string, allowTxid = false): boolean {
+  const s = value.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g, '');
+  return (
+    key.test(s) ||
+    sensitiveJsonField.test(s) ||
+    wif.test(s) ||
+    phrase.test(s) ||
+    (!allowTxid && /^(?:0x)?[\da-f]{64}$/i.test(s.trim()))
+  );
+}
+
+function encodedPrivate(encoded: string): boolean {
+  if (encoded.length > 1024) return false;
+  try {
+    const raw = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
+    return looksPrivate(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+  } catch {
+    return false;
+  }
+}
+
+export function guardInput(value: string, txid = false) {
+  if (value.length > 131072 || looksPrivate(value, txid)) throw new Error(BLOCKED);
+  if (value.includes('%')) {
+    try {
+      if (looksPrivate(decodeURIComponent(value))) throw new Error(BLOCKED);
+    } catch (e) {
+      if (!(e instanceof URIError)) throw e;
+    }
+  }
+  for (const match of value.matchAll(/[?&]memo(?:\.\d+)?=([^&]*)/g)) {
+    if (encodedPrivate(match[1])) throw new Error(BLOCKED);
+  }
+}
+
+export function guardObject(input: unknown) {
+  const stack = [input];
+  while (stack.length) {
+    const item = stack.pop();
+    if (
+      Array.isArray(item) &&
+      item.length >= 12 &&
+      item.every((word) => typeof word === 'string') &&
+      looksPrivate(item.join(' '))
+    )
+      throw new Error(BLOCKED);
+    if (item && typeof item === 'object') {
+      for (const [k, v] of Object.entries(item)) {
+        if (secretField.test(k.replace(/[\s_-]/g, '')) || looksPrivate(k)) throw new Error(BLOCKED);
+        if (typeof v === 'string') {
+          guardInput(v, k === 'txid');
+          if (k === 'memoBase64url' && encodedPrivate(v)) throw new Error(BLOCKED);
+        } else if (v && typeof v === 'object') stack.push(v);
+      }
+    }
+  }
+}
+
+export function guardJson(raw: string): unknown {
+  guardInput(raw);
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error('Invalid observation: choose a complete JSON object.');
+  }
+  guardObject(value);
+  return value;
+}
+
+export function safeCode(value: string) {
+  return (
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value) && !looksPrivate(value) && !addressPattern.test(value)
+  );
+}
+
+export function watcherCommand(amount: bigint, memo: string) {
+  if (!safeCode(memo) || amount <= 0n) return null;
+  return (
+    'node scripts/local-watcher.mjs --devtool "$D" --wallet "$B" --wallet-build "$BUILD" --server "$S" --out "${RUN:?}/observation.json" --amount-zatoshi ' +
+    amount.toString() +
+    ' --memo ' +
+    memo
+  );
+}
