@@ -330,3 +330,16 @@ test('a Unicode memo round-trips through the request, manual entry and verdict',
   await page.getByText('Local watcher command', { exact: true }).click();
   await expect(page.locator('.handoff')).toContainText('manual entry');
 });
+test('a normalized Unicode memo is a mismatch with a named likely cause', async ({ page }) => {
+  await button(page, 'New Live Test').click();
+  await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
+  await page.getByLabel('Memo code', { exact: true }).fill('Café MRL');
+  await page.getByText('Enter wallet B data manually').click();
+  await page.getByLabel('Observed amount (TAZ)').fill('0.001');
+  await page.getByLabel('Wallet build', { exact: true }).fill('zingo-pc@3.0.0');
+  await page.getByLabel('Observed memo').fill('Café MRL');
+  await button(page, 'Apply observation').click();
+  await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
+  await expect(page.locator('.codes')).toContainText('MEMO_UNICODE_NORMALIZED');
+  await expect(page.locator('.codes')).toContainText('Unicode normalization');
+});

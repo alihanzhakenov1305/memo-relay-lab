@@ -48,6 +48,7 @@ export type VerdictCode =
   | 'CSV_MEMO_UNAVAILABLE'
   | 'AMOUNT_MISMATCH'
   | 'MEMO_MISMATCH'
+  | MemoDiagnostic
   | 'DUPLICATE_CANDIDATES'
   | 'DUPLICATE_OBSERVATION'
   | 'CONFIRMATION_REGRESSED'
@@ -55,6 +56,28 @@ export type VerdictCode =
   | 'NO_MATCHING_OUTPUT'
   | 'BLOCK_CHANGED'
   | 'OBSERVATION_CHANGED';
+
+/**
+ * Likely causes of a memo mismatch, in a fixed order. They are categories only: no memo
+ * content, length or position is exported.
+ */
+export const MEMO_DIAGNOSTICS = [
+  'MEMO_TRUNCATED',
+  'MEMO_TRAILING_ZEROS_STRIPPED',
+  'MEMO_WHITESPACE_CHANGED',
+  'MEMO_LINE_ENDINGS_CHANGED',
+  'MEMO_INVISIBLE_CHARS_CHANGED',
+  'MEMO_UNICODE_NORMALIZED',
+] as const;
+export type MemoDiagnostic = (typeof MEMO_DIAGNOSTICS)[number];
+export const MEMO_DIAGNOSTIC_TEXT: Record<MemoDiagnostic, string> = {
+  MEMO_TRUNCATED: 'The observed memo is a cut-off prefix of the request.',
+  MEMO_TRAILING_ZEROS_STRIPPED: 'Trailing zero bytes were removed, as ZIP-302 text decoding does.',
+  MEMO_WHITESPACE_CHANGED: 'Only leading, trailing or repeated whitespace differs.',
+  MEMO_LINE_ENDINGS_CHANGED: 'Only line endings differ (CRLF, CR and LF).',
+  MEMO_INVISIBLE_CHARS_CHANGED: 'Only invisible format characters differ (zero-width, BOM, bidi marks).',
+  MEMO_UNICODE_NORMALIZED: 'The text is equal after Unicode normalization (NFC/NFKC).',
+};
 
 export type Verdict = {
   status: VerdictStatus;
@@ -218,6 +241,38 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((octet, index) => octet === b[index]);
 }
 
+function asText(bytes: Uint8Array): string | null {
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** Explain how an observed memo differs from the requested one, when a single rule accounts for it. */
+export function memoDiagnostics(expected: Uint8Array, observed: Uint8Array): MemoDiagnostic[] {
+  if (sameBytes(expected, observed)) return [];
+  const found = new Set<MemoDiagnostic>();
+  if (observed.length < expected.length && sameBytes(expected.subarray(0, observed.length), observed)) {
+    const rest = expected.subarray(observed.length);
+    found.add(rest.every((octet) => octet === 0) ? 'MEMO_TRAILING_ZEROS_STRIPPED' : 'MEMO_TRUNCATED');
+  }
+  const a = asText(expected),
+    b = asText(observed);
+  if (a !== null && b !== null) {
+    const same = (f: (s: string) => string) => f(a) === f(b);
+    if (same((s) => s.replace(/\r\n?/g, '\n'))) found.add('MEMO_LINE_ENDINGS_CHANGED');
+    else if (same((s) => s.trim()) || same((s) => s.replace(/\s+/gu, ' ').trim()))
+      found.add('MEMO_WHITESPACE_CHANGED');
+    if (same((s) => s.replace(/\p{Cf}/gu, ''))) found.add('MEMO_INVISIBLE_CHARS_CHANGED');
+    if (same((s) => s.normalize('NFC')) || same((s) => s.normalize('NFKC')))
+      found.add('MEMO_UNICODE_NORMALIZED');
+  }
+  // A text-level rule is the more specific explanation for a shorter memo.
+  if (found.size > 1) found.delete('MEMO_TRUNCATED');
+  return MEMO_DIAGNOSTICS.filter((code) => found.has(code));
+}
+
 function evidenceKey(data: Observation): string {
   return JSON.stringify([
     data.source,
@@ -319,7 +374,7 @@ export function comparePayload(
   else if (BigInt(data.amountZatoshi) !== request.amountZatoshi) codes.push('AMOUNT_MISMATCH');
   const memo = observationMemoBytes(data);
   if (memo === undefined) codes.push('MEMO_MISSING');
-  else if (!sameBytes(request.memo, memo)) codes.push('MEMO_MISMATCH');
+  else if (!sameBytes(request.memo, memo)) codes.push('MEMO_MISMATCH', ...memoDiagnostics(request.memo, memo));
   if (data.blockHeight === undefined || data.confirmations === undefined)
     codes.push('NO_CONFIRMATION_METADATA');
   if (codes.includes('AMOUNT_MISSING') || codes.includes('MEMO_MISSING'))
@@ -437,6 +492,7 @@ export async function redactComparison(
     'CSV_MEMO_UNAVAILABLE',
     'AMOUNT_MISMATCH',
     'MEMO_MISMATCH',
+    ...MEMO_DIAGNOSTICS,
     'DUPLICATE_CANDIDATES',
     'DUPLICATE_OBSERVATION',
     'CONFIRMATION_REGRESSED',

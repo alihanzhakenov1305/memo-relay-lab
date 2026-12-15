@@ -1,4 +1,11 @@
-import { NU8_HEIGHT, outcome, walletVersion, type RedactedReport, type VerdictCode } from './reconcile.ts';
+import {
+  MEMO_DIAGNOSTICS,
+  NU8_HEIGHT,
+  outcome,
+  walletVersion,
+  type RedactedReport,
+  type VerdictCode,
+} from './reconcile.ts';
 
 // Enforce a closed schema before Vite can embed a recording in the public bundle.
 export function validateRecording(input: unknown): RedactedReport {
@@ -32,6 +39,11 @@ export function validateRecording(input: unknown): RedactedReport {
   if (report.verdict.amountDiff === true) codes.push('AMOUNT_MISMATCH');
   if (fp.requestMemo !== fp.observationMemo) codes.push('MEMO_MISMATCH');
   if (codes.length > 1) return fail();
+  // Diagnostics are recomputed in canonical order and only accompany a memo mismatch.
+  const claimed: unknown[] = Array.isArray(report.verdict.codes) ? report.verdict.codes : [];
+  const diagnostics = MEMO_DIAGNOSTICS.filter((code) => claimed.includes(code));
+  if (diagnostics.length && !codes.includes('MEMO_MISMATCH')) return fail();
+  codes.push(...diagnostics);
   const status = codes.length ? 'MISMATCH' : 'MATCH';
   if (obs.blockHeight === null || obs.confirmations === null) codes.push('NO_CONFIRMATION_METADATA');
   const clean: RedactedReport = {

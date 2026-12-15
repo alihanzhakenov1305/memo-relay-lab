@@ -12,6 +12,7 @@ import { ORCHARD_TEST_FIXTURE, requireOrchardTestnet, validZipAddress } from './
 import { formatAmount, generateZip321, memoToText, parseAmount, parseZip321, textToMemo } from './zip321';
 import {
   MAX_OBSERVATION_BYTES,
+  MEMO_DIAGNOSTIC_TEXT,
   parseObservation,
   reconcile,
   type Observation,
@@ -45,6 +46,7 @@ const DETAIL: Record<string, string> = {
   MEMO_MISSING: 'No memo was supplied by the observer.',
   CSV_MEMO_UNAVAILABLE: 'A blank CSV cell cannot establish what memo arrived.',
   AMOUNT_MISSING: 'No amount was supplied by the observer.',
+  ...MEMO_DIAGNOSTIC_TEXT,
 };
 type Draft = typeof DEMO;
 type Mode = 'recorded' | 'pass' | 'mismatch' | 'live';

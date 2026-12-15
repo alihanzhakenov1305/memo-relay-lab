@@ -91,3 +91,11 @@ it.each([
   await expect(promote(source, target)).rejects.toThrow();
   expect(existsSync(target)).toBe(false);
 });
+it('keeps memo diagnostics through promotion and replay validation', async () => {
+  writeFileSync(source, JSON.stringify({ ...base, memoText: 'MRL-PRIVATE ', reason: 'AMOUNT_ONLY_CANDIDATE' }));
+  const report = await promote(source, target);
+  expect(report.verdict.codes).toEqual(['MEMO_MISMATCH', 'MEMO_WHITESPACE_CHANGED', 'NO_CONFIRMATION_METADATA']);
+  expect(validateRecording(JSON.parse(readFileSync(target, 'utf8')))).toEqual(report);
+  const forged = { ...report, verdict: { ...report.verdict, codes: ['MEMO_TRUNCATED'], memoDiff: false, status: 'MATCH' } };
+  expect(() => validateRecording(forged)).toThrow();
+});

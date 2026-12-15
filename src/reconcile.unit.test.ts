@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildRedactedReport, observationMemoBytes, parseObservation, reconcile, walletVersion,
-  type Observation, type RequestEvidence,
+  memoDiagnostics, type Observation, type RequestEvidence,
 } from './reconcile'
+import { githubIssue } from './exports'
 
 const request: RequestEvidence = {
   address: 'utest1-PRIVATE-RECEIVER-ADDRESS',
@@ -77,7 +78,12 @@ describe('reconciliation', () => {
 
   it('keeps distinct mismatch codes and treats trailing text as real differences', () => {
     expect(reconcile(request, { ...observation, amountZatoshi: '100000', memoText: observation.memoText + ' ' }))
-      .toEqual({ status: 'MISMATCH', codes: ['AMOUNT_MISMATCH', 'MEMO_MISMATCH'], amountDiff: true, memoDiff: true })
+      .toEqual({
+        status: 'MISMATCH',
+        codes: ['AMOUNT_MISMATCH', 'MEMO_MISMATCH', 'MEMO_WHITESPACE_CHANGED'],
+        amountDiff: true,
+        memoDiff: true,
+      })
   })
 
   it('does not treat txid or height as delivery of amount or memo', () => {
@@ -181,5 +187,31 @@ describe('observation file limits', () => {
   it('explains oversized and malformed files', () => {
     expect(() => parseObservation('x'.repeat(40_000))).toThrow('exceeds 32 KB')
     expect(() => parseObservation('{')).toThrow('not valid JSON')
+  })
+})
+
+describe('memo mismatch diagnostics', () => {
+  const enc = (s: string) => new TextEncoder().encode(s)
+  it.each([
+    ['MRL-CODE-1234', 'MRL-CODE', ['MEMO_TRUNCATED']],
+    ['MRL\0\0', 'MRL', ['MEMO_TRAILING_ZEROS_STRIPPED']],
+    ['  MRL ', 'MRL', ['MEMO_WHITESPACE_CHANGED']],
+    ['MRL ', 'MRL', ['MEMO_WHITESPACE_CHANGED']],
+    ['a\r\nb', 'a\nb', ['MEMO_LINE_ENDINGS_CHANGED']],
+    ['Сәлем\u200b', 'Сәлем', ['MEMO_INVISIBLE_CHARS_CHANGED']],
+    ['Caf\u00e9', 'Cafe\u0301', ['MEMO_UNICODE_NORMALIZED']],
+    ['MRL-A', 'MRL-B', []],
+    ['same', 'same', []],
+  ])('%j vs %j', (expected, observed, codes) => {
+    expect(memoDiagnostics(enc(expected), enc(observed))).toEqual(codes)
+  })
+  it('flows into the verdict and the GitHub issue without memo content', async () => {
+    const nfc = { ...request, memo: enc('Caf\u00e9 MRL') }
+    const nfd = { ...observation, memoText: 'Cafe\u0301 MRL' }
+    const verdict = reconcile(nfc, nfd)
+    expect(verdict.codes).toEqual(['MEMO_MISMATCH', 'MEMO_UNICODE_NORMALIZED'])
+    const issue = githubIssue(await buildRedactedReport(nfc, nfd, verdict))
+    expect(issue).toContain('Likely cause')
+    expect(issue).not.toContain('Caf')
   })
 })

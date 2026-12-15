@@ -1,4 +1,4 @@
-import { fingerprint, type RedactedReport } from './reconcile';
+import { fingerprint, MEMO_DIAGNOSTIC_TEXT, MEMO_DIAGNOSTICS, type RedactedReport } from './reconcile';
 
 export function matrixRow(report: RedactedReport) {
   const obs = report.observation;
@@ -63,6 +63,9 @@ export function githubIssue(report: RedactedReport) {
     '',
     '**Expected** — Both fields match after confirmation.',
     '**Observed** — ' + status + (codes.length ? ' (' + codes.join(', ') + ')' : ''),
+    ...MEMO_DIAGNOSTICS.filter((code) => codes.includes(code)).map(
+      (code) => '**Likely cause** — ' + MEMO_DIAGNOSTIC_TEXT[code],
+    ),
     '',
     'Addresses, payment URI, QR, txid, amounts, notes and memo contents were omitted.',
     '',
