@@ -190,3 +190,21 @@ describe('closed exports', () => {
     expect(githubIssue(report)).not.toContain(walletBuild);
   });
 });
+
+describe('recovery phrase detection', () => {
+  const twelve = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
+  it.each([twelve, twelve.toUpperCase(), twelve.split(' ').map((w, i) => i + 1 + '. ' + w).join('\n')])(
+    'blocks %#',
+    (value) => {
+      expect(() => guardInput(value)).toThrow(BLOCKED);
+    },
+  );
+  it.each([
+    'please send the test payment to wallet b and check the memo text now',
+    'привет это обычное сообщение для проверки работы кошелька и памяти мемо поля тест',
+    'Сәлем! Бұл қазақша тест хабарламасы, ол он екі сөзден көп болуы мүмкін ғой иә',
+    twelve.split(' ').slice(0, 11).join(' '),
+  ])('allows ordinary text %#', (value) => {
+    expect(() => guardInput(value)).not.toThrow();
+  });
+});
