@@ -1,11 +1,10 @@
-import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { shot } from './shots.mjs';
 
 const vectors = JSON.parse(await readFile(new URL('../fixtures/zip321.json', import.meta.url), 'utf8'));
 const U = vectors.addresses.U;
 const D01 = vectors.derived.find((x) => x.id === 'D01').uri;
-const shots = new URL('../screenshots/', import.meta.url);
 const origin = 'http://127.0.0.1:4178';
 const demoMemo = 'MRL-20261212-A-B';
 
@@ -30,8 +29,7 @@ test('production preview: WASM decodes U, QR is local, and pass is visibly simul
   await expect.poll(() => qr.evaluate((el) => el.complete && el.naturalWidth)).toBe(224);
   await expect(page.getByText('Simulated Placeholder', { exact: false })).toBeVisible();
   await expect(page.getByTestId('verdict')).toHaveText('MATCH');
-  await mkdir(shots, { recursive: true });
-  await page.screenshot({ path: fileURLToPath(new URL('v2-match.png', shots)), fullPage: true });
+  await shot(page, 'v2-match.png');
   await page.getByText('Parsed ZIP-321', { exact: true }).click();
   await expect(page.locator('code.uri')).toHaveText(D01);
 
@@ -58,8 +56,7 @@ test('mismatch highlights the changed character and downloads only the redacted 
   await expect(page.getByText('MEMO_MISMATCH', { exact: true })).toBeVisible();
   await expect(page.getByTestId('memo-diff').locator('mark')).toHaveText('X');
   await expect(page.getByRole('img', { name: 'Local ZIP-321 QR code' })).toBeVisible();
-  await mkdir(shots, { recursive: true });
-  await page.screenshot({ path: fileURLToPath(new URL('v2-mismatch.png', shots)), fullPage: true });
+  await shot(page, 'v2-mismatch.png');
   const waiting = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Redacted Report' }).click();
   const dl = await waiting;

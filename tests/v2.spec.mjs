@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { shot } from './shots.mjs';
 
 const vectors = JSON.parse(await readFile(new URL('../fixtures/zip321.json', import.meta.url), 'utf8'));
 const memo = 'MRL-20261212-A-B';
@@ -85,10 +85,7 @@ for (const width of [1440, 375]) {
       await expect(panel).toContainText('Allowed format');
       await fits(page);
       if (width === 1440)
-        await page.screenshot({
-          path: fileURLToPath(new URL('../screenshots/v2-inspector.png', import.meta.url)),
-          fullPage: true,
-        });
+        await shot(page, 'v2-inspector.png');
       await button(page, 'Multiple recipients').click();
       await expect(panel).toContainText('✓ Valid');
       await expect(panel).toContainText('Blocked');
