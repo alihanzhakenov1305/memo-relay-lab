@@ -1,7 +1,12 @@
 export type AddressValidator = (address: string) => { normalized: string; isTransparent: boolean };
 export type Payment = { address: string; amount?: bigint; memo?: Uint8Array; label?: string; message?: string };
 export class Zip321Error extends Error {
-  constructor(public readonly code: string) { super(code); this.name = 'Zip321Error'; }
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+    this.name = 'Zip321Error';
+  }
 }
 const reject = (code: string): never => { throw new Zip321Error(code); };
 const BASE = 100_000_000n;
