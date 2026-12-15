@@ -254,7 +254,8 @@ test('blank CSV evidence stays unavailable through the report, then resolves aft
   await expect(page.getByTestId('verdict')).toHaveText('MATCH');
 });
 test('tabs show keyboard focus only and the mismatch preset uses a neutral selection', async ({ page }) => {
-  await expect(page.locator('.request-row small')).toHaveText('100000 zatoshi');
+  await expect(page.locator('.request-row small').first()).toHaveText('100000 zatoshi');
+  await expect(page.locator('.request-row small').last()).toHaveText('16 / 512 bytes · UTF-8');
   await page.getByText('Parsed ZIP-321', { exact: true }).click();
   await expect(page.locator('.inline-actions dt', { hasText: /^zatoshi$/ })).toBeVisible();
   const scenario = button(page, /Simulated Mismatch/);
@@ -314,3 +315,18 @@ for (const width of [1440, 320]) {
     await fits(page);
   });
 }
+test('a Unicode memo round-trips through the request, manual entry and verdict', async ({ page }) => {
+  await button(page, 'New Live Test').click();
+  await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
+  const memoField = page.getByLabel('Memo code', { exact: true });
+  await memoField.fill('Сәлем 👋');
+  await expect(page.locator('.request-row small').last()).toHaveText('15 / 512 bytes · UTF-8');
+  await page.getByText('Enter wallet B data manually').click();
+  await page.getByLabel('Wallet build', { exact: true }).fill('zingo-pc@3.0.0');
+  await page.getByLabel('Observed amount (TAZ)').fill('0.001');
+  await page.getByLabel('Observed memo').fill('Сәлем 👋');
+  await button(page, 'Apply observation').click();
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await page.getByText('Local watcher command', { exact: true }).click();
+  await expect(page.locator('.handoff')).toContainText('manual entry');
+});

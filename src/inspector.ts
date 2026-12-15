@@ -21,7 +21,7 @@ export function checkPolicy(payments: Payment[], requireOrchard: (address: strin
     requireOrchard(p.address);
     if (!p.amount) return 'POSITIVE_AMOUNT_REQUIRED';
     if (!p.memo?.length) return 'MEMO_REQUIRED';
-    if (!/^[\x20-\x7e]+$/.test(memoToText(p.memo))) return 'PRINTABLE_ASCII_REQUIRED';
+    memoToText(p.memo);
     return null;
   } catch (e) {
     return e instanceof Zip321Error ? e.code : 'UNSUPPORTED_RECEIVER';

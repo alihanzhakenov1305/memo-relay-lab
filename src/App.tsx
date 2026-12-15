@@ -112,7 +112,6 @@ function shapeRequest(draft: Draft): { evidence: RequestEvidence; uri: string } 
   const address = requireOrchardTestnet(draft.address);
   const amount = parseAmount(draft.amount);
   if (amount <= 0n) throw new Error('Enter a positive Testnet amount.');
-  if (!/^[\x20-\x7e]*$/.test(draft.memo)) throw new Error('Use printable ASCII for the request memo.');
   const memo = textToMemo(draft.memo);
   if (memo.length === 0) throw new Error('Enter or generate a memo code.');
   const uri = generateZip321({ address, amount, memo }, validZipAddress);
@@ -128,8 +127,10 @@ function asFreshDraft(uri: string): Draft {
   if (p.amount === undefined || p.amount <= 0n || !p.memo?.length)
     throw new Error('This lab requires a positive amount and a memo.');
   const memo = memoToText(p.memo);
-  if (!/^[\x20-\x7e]+$/.test(memo)) throw new Error('This lab uses printable ASCII memo codes.');
   return { address: requireOrchardTestnet(p.address), amount: formatAmount(p.amount), memo };
+}
+function memoBytes(text: string) {
+  return new TextEncoder().encode(text).length;
 }
 function shorten(s: string) {
   return s.length > 32 ? s.slice(0, 14) + '…' + s.slice(-8) : s;
@@ -558,6 +559,9 @@ export function App() {
                           onChange={(event) => updateDraft({ memo: event.target.value })}
                         />
                       </label>
+                      <small className="mono byte-count" aria-live="polite">
+                        {memoBytes(draft.memo)} / 512 bytes · UTF-8
+                      </small>
                       <button
                         className="link-btn"
                         type="button"

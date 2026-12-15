@@ -39,7 +39,8 @@ describe('protocol vs policy', () => {
     ['?amount=0', 'POSITIVE_AMOUNT_REQUIRED'],
     ['?amount=1', 'MEMO_REQUIRED'],
     ['?amount=1&memo=_w', 'INVALID_MEMO_UTF8'],
-    ['?amount=1&memo=w6k', 'PRINTABLE_ASCII_REQUIRED'],
+    ['?amount=1&memo=w6k', null],
+    ['?amount=1&memo=8J-SmyDQn9GA0LjQstC10YI', null],
   ])('valid URI blocked %s', (query, policy) => {
     expect(inspect('zcash:' + U + query, validate, orchard)).toMatchObject({ error: null, policy });
   });

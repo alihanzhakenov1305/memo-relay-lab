@@ -32,7 +32,10 @@ export function Handoff({ amount, memo }: { amount: bigint; memo: string }) {
           </span>
         </>
       ) : (
-        <p className="field-note">Generate a short test code to enable the watcher.</p>
+        <p className="field-note">
+          The watcher matches short ASCII test codes. Generate one, or record a Unicode memo with manual
+          entry below.
+        </p>
       )}
     </details>
   );
