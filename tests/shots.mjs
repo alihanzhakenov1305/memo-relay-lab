@@ -10,5 +10,5 @@ const dir = new URL(
 
 export async function shot(page, name) {
   await mkdir(dir, { recursive: true });
-  await page.screenshot({ path: fileURLToPath(new URL(name, dir)), fullPage: true });
+  await page.screenshot({ path: fileURLToPath(new URL(name, dir)), fullPage: true, animations: 'disabled' });
 }
