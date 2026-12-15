@@ -322,8 +322,9 @@ export function comparePayload(
   return outcome('MATCH', codes);
 }
 
+// Public wallet and tool names. "zingo-pc", "Zingo PC" and "zingo pc" are the same product.
 const knownName =
-  '(?:zcash-devtool|zingo(?:[!-]?(?: pc| mobile| cli)|-cli)?|zodl|zcash|manual|fixture|memo relay lab)';
+  '(?:zcash-devtool|zingo(?:[ -]?(?:pc|mobile|cli))?|zingolib|zodl|zashi|ywallet|unstoppable(?:[ -]wallet)?|edge|nighthawk|zkool|zcashd|zcash|manual|fixture|memo relay lab)';
 const version =
   '(?:v?\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}(?:[-+][0-9A-Za-z]{1,12})?(?:[.-][0-9A-Za-z]{1,12})?|[a-f0-9]{7,40}|SIMULATED)';
 const validBuild = new RegExp('^(?:' + knownName + '(?:[@ /]|[ ]+build[ ]+))?' + version + '$', 'i');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildRedactedReport, observationMemoBytes, parseObservation, reconcile,
+  buildRedactedReport, observationMemoBytes, parseObservation, reconcile, walletVersion,
   type Observation, type RequestEvidence,
 } from './reconcile'
 
@@ -149,5 +149,21 @@ describe('redacted JSON', () => {
     expect(report.observation?.source).toBe('SIMULATED')
     expect(report.verdict).toMatchObject({ status: 'MISMATCH', codes: ['MEMO_MISMATCH'], memoDiff: true })
     expect(report.fingerprints.requestMemo).not.toBe(report.fingerprints.observationMemo)
+  })
+})
+
+describe('wallet build labels', () => {
+  it.each([
+    'zingo-pc@3.0.0',
+    'Zingo PC 3.0.0-207',
+    'zingo-mobile 3.1.0-325',
+    'zcash-devtool@8e760fe8',
+    'Unstoppable 0.42.1',
+    'zodl 3.22.0-4021',
+  ])('keeps the public build label %s', (label) => {
+    expect(walletVersion(label, [])).toBe(label)
+  })
+  it('still withholds a label that contains request data', () => {
+    expect(walletVersion('zingo-pc@3.0.0', ['3.0.0'])).toBeNull()
   })
 })
