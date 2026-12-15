@@ -361,6 +361,7 @@ test('the inspector names the ZIP-302 memo type and flags an uppercase scheme', 
 test('the stress pack exports address-free vectors and loads a case into a live test', async ({ page }) => {
   await button(page, 'Stress Pack').click();
   await expect(page.locator('.stress-case')).toHaveCount(9);
+  await shot(page, 'v2-stress-pack.png');
   const body = await download(page, 'Download vectors (JSON)');
   const pack = JSON.parse(body);
   expect(pack.cases).toHaveLength(9);
