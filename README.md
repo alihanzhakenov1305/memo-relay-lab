@@ -1,62 +1,152 @@
-# Memo Relay Lab v2.1
+# Memo Relay Lab
 
-**Did the memo arrive?** A wallet can parse a payment URI correctly and still show a different amount or memo. Memo Relay Lab compares a single Orchard-only Testnet request with what a second wallet observed. It highlights changed characters and exports a bug report that leaves the payment payload out.
+**Did the memo arrive?** You send a shielded Zcash payment with a memo. A wallet can parse the payment request correctly and still show the recipient a different amount or a different memo. Memo Relay Lab checks this for you. You give it the request you sent and what the second wallet shows, and it returns **MATCH** or **MISMATCH**, highlights the exact characters that changed, names the likely cause, and gives you a bug report that leaves the private payment details out.
 
-**Zcash Build Day Astana · Category VI · Developer Tools & Infrastructure**
+It runs entirely in your browser. There is no server, no account and no tracking, and it never asks for keys.
 
-**Evidence status — SIMULATED.** All shipped examples and screenshots are synthetic. The shielded NU8 run is pending. No wallet compatibility result is claimed.
+**Zcash Build Weekend Kazakhstan · Category VI · Developer Tools & Infrastructure**
 
-[NU8 ecosystem matrix](docs/nu8-ecosystem-matrix.md) · [Watcher audit](docs/watcher-nu8-audit.md) · [MIT license](LICENSE)
+[![CI](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml) · [MIT license](LICENSE) · [NU8 ecosystem matrix](docs/nu8-ecosystem-matrix.md) · [Watcher audit](docs/watcher-nu8-audit.md)
 
-## Run locally
+**Evidence status: SIMULATED.** The shipped examples and screenshots are synthetic, and the live shielded NU8 run is pending. No wallet compatibility result is claimed until the [live evidence table](#live-evidence-checklist) is filled in.
 
-Use Node 24 and npm from the project root. The dependency lockfile is included. The Windows test run used Node 24.13.1 and npm 11.19.0. The project's `.node-version` selects Node 24.24.0.
+![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
+
+## Team
+
+| Name | Role | GitHub |
+| --- | --- | --- |
+| [FILL_TEAM_MEMBER_NAME] | Author: protocol logic, watcher, NU8 research | [alihanzhakenov1305](https://github.com/alihanzhakenov1305) |
+| [FILL_TEAM_MEMBER_NAME] | Contributor: fixes, UI, CI, documentation | [FILL_GITHUB_HANDLE] |
+
+### Pre-event work and AI disclosure
+
+The hackathon rules allow pre-event work and AI tools when they are disclosed. Here is everything:
+
+- **December 12–13, 2026.** First version: request and observation comparison, the ZIP-321 parser, the local watcher and tests. Then the inspector, compatibility matrix, report previews, memo diffs, import checks and the recorded-replay workflow, plus the NU8 watcher audit.
+- **December 16, 2026.** Bug fixes from a code review (uppercase `ZCASH:` scheme, BIP-39 seed detection, hyphenated wallet names, zero-confirmation reporting), any-UTF-8 memos up to 512 bytes, mismatch diagnostics, the ZIP-302 memo type, the stress pack, the UI redesign, CI and this README. Each change is a separate commit.
+- **AI assistance.** OpenAI Codex and other LLM tools helped scaffold code, generate tests, cross-check sources and draft documentation for the first version. Claude Code (Anthropic) helped with the December 16 changes listed above. Every change was reviewed and is covered by the test suites below.
+- **Not done before the event:** the live NU8 Testnet run. Its results go in the [live evidence table](#live-evidence-checklist).
+
+## Project Description
+
+### The problem
+
+A shielded memo is the only private message channel between two Zcash users, and exchanges, merchants and apps use it to match payments to orders. But a memo passes through several pieces of software: the wallet that builds the payment request, the wallet that signs it, the wallet that receives it and the screen that shows it. Any of them can quietly change it. Typical changes are trailing spaces being trimmed, line endings rewritten, Unicode normalized, invisible characters dropped, or a long memo cut short. Today a wallet developer finds this out from a confused user.
+
+### What Memo Relay Lab does
+
+1. **Request.** Build a [ZIP-321](https://zips.z.cash/zip-0321) payment request for an Orchard-only Testnet address, with an amount and a memo of up to 512 bytes of any UTF-8 text. Show it as a URI or a QR code that never leaves the page.
+2. **Observation.** Bring back what wallet B actually shows: type it in, drop a JSON file, or use the bundled [local watcher](scripts/LOCAL-WATCHER.md), which reads `zcash-devtool` output.
+3. **Verdict.** Compare the exact amount (integer zatoshi) and the exact memo bytes. The verdict is **MATCH** or **MISMATCH**, with a character-level diff and a **likely cause**: truncation, trailing zero bytes, whitespace, line endings, invisible characters or Unicode normalization.
+4. **Report.** Download a redacted JSON report or copy a GitHub issue in Markdown. Addresses, the URI and QR, the full txid, amounts and memo text are left out by default.
+
+It also includes:
+
+- **ZIP-321 Inspector.** A read-only protocol checker. Paste any payment URI to see each recipient, the receiver types inside a Unified Address, the decoded memo, its [ZIP-302](https://zips.z.cash/zip-0302) memo type, and precise error codes for malformed input.
+- **Stress Pack.** Nine memos that wallets tend to alter: Kazakh and Cyrillic text, emoji ZWJ sequences, right-to-left text, decomposed accents, zero-width characters, edge whitespace, mixed line breaks and the 512-byte maximum. Load any of them into a live test with one click, or download them as address-free JSON test vectors for a wallet's own unit tests.
+- **Compatibility matrix.** Record each run and export a redacted Markdown or JSON table of wallet builds and verdicts.
+
+### Who it is for
+
+- **Wallet developers** (for example Zingo, Zashi/Zodl, Unstoppable, Ywallet, Edge) checking that a release keeps memos intact across NU8.
+- **QA and support teams** who need a reproducible bug report that does not leak a customer's payment.
+- **Merchants and exchanges** that rely on memos to match payments.
+
+## Zcash Integration
+
+| Zcash piece | How the lab uses it | Code |
+| --- | --- | --- |
+| **ZIP-321** payment requests | Full parser and generator with integer zatoshi math, `memo` as unpadded Base64URL, `req-` parameters, duplicate and multi-recipient detection, and a case-insensitive scheme (`ZCASH:` is accepted with a warning). Checked against the 23 upstream vectors. | [`src/zip321.ts`](src/zip321.ts) · [vectors](fixtures/zip321.json) |
+| **ZIP-316** Unified Addresses | Local WASM decoding of Unified Addresses. The workbench requires an **Orchard-only Testnet** receiver and compares the normalized encoding with the re-encoded Orchard receiver. | [`src/address.ts`](src/address.ts) |
+| **ZIP-302** memo encoding | Classifies memos as text, empty, arbitrary or reserved, following `Memo::try_from` in the pinned librustzcash, and reports the trailing zero bytes that wallets strip. | [`src/zip302.ts`](src/zip302.ts) |
+| **NU8** network upgrade | Testnet activation height **4,726,000** ([ZIP 280](https://zips.z.cash/zip-0280)) and branch **42e13092** ([Foundation notice](https://forum.zcashcommunity.com/t/nu8-update/60063)). Observations below the activation height are flagged `PRE_NU8`. | [`src/reconcile.ts`](src/reconcile.ts) |
+| **lightwalletd** | [`check-nu8.mjs`](scripts/check-nu8.mjs) calls the read-only `GetLightdInfo` gRPC method on public Testnet servers and checks the chain name, branch ID and height. | [`scripts/check-nu8.mjs`](scripts/check-nu8.mjs) |
+| **zcash-devtool** | The watcher runs `get-info → sync → enhance → list-tx --mode csv` against wallet B and parses the exact CSV byte contract of the pinned revision [8e760fe8](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). | [`scripts/local-watcher.mjs`](scripts/local-watcher.mjs) · [audit](docs/watcher-nu8-audit.md) |
+
+**Privacy by design.** The app makes no network requests at all after loading, and the browser tests fail if it ever does. A strict Content Security Policy (`default-src 'none'`) is applied in development, preview and static hosting. Nothing is stored: there are no cookies and no local or session storage, and a reload clears everything. A guard blocks spending keys, viewing keys and 12-word BIP-39 recovery phrases from being typed or pasted. Each JSON export uses a fresh random salt for its fingerprints, so two reports cannot be linked.
+
+## Installation
+
+You need **Node.js 24 or newer** (the repository pins 24.24.0 in `.node-version`) and npm. No wallet, account or coins are needed to try the lab.
+
+**macOS**
 
 ```sh
+brew install node           # any Node 24+; fnm, nvm or Volta also read .node-version
+git clone https://github.com/alihanzhakenov1305/memo-relay-lab.git
+cd memo-relay-lab
 npm ci
+```
+
+**Linux (Debian or Ubuntu)**
+
+```sh
+curl -fsSL https://fnm.vercel.app/install | bash   # or any Node 24+ installer
+fnm install 24 && fnm use 24
+git clone https://github.com/alihanzhakenov1305/memo-relay-lab.git
+cd memo-relay-lab
+npm ci
+```
+
+**Windows:** use WSL2 and follow the Linux steps.
+
+Installation needs internet access. After the page has loaded, the lab works offline.
+
+**For a live Testnet run only**, also build the pinned `zcash-devtool` with a stable [Rust toolchain](https://rustup.rs). If the build asks for `protoc`, install `protobuf` (Homebrew) or `protobuf-compiler` (apt).
+
+```sh
+git clone https://github.com/zcash/zcash-devtool.git
+cd zcash-devtool
+git checkout 8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce
+cargo build --release      # binary: target/release/zcash-devtool
+```
+
+## Running the Project
+
+```sh
+npm run build      # typecheck and production build into dist/
+npm run preview    # serves dist/ on a loopback address with the strict headers
+```
+
+Open the printed `http://127.0.0.1:…` URL. For development with hot reload, use `npm run dev`.
+
+**Static hosting.** Serve only `dist/`. `dist/_headers` holds the HTTP headers (CSP, `no-referrer`, `nosniff`, `no-store`) in the format Cloudflare Pages and Netlify read. Serve `.wasm` files as `application/wasm`.
+
+### Try it in 90 seconds
+
+| Time | Do this | You should see |
+| --- | --- | --- |
+| 0–15 s | In **Workbench**, choose **Demo Pass**. Open **Parsed ZIP-321**, then **Record Run to Matrix**. | **MATCH** for 100000 zatoshi and a 16-byte memo, labelled **SIMULATED**. Never pay a fixture QR. |
+| 15–35 s | Choose **Simulated Mismatch**. Open **Preview Redacted Output**, switch to Markdown and click **Copy GitHub Issue**. | The last character changes from B to X and **MEMO_MISMATCH** appears even though the URI parses. Your clipboard holds the redacted issue; nothing is posted. |
+| 35–50 s | Open **Stress Pack** and choose **Use in live test** on *Decomposed accents*. | The Workbench switches to a live test with that memo and shows its UTF-8 byte count. |
+| 50–70 s | In **ZIP-321 Inspector**, try **Multiple recipients**, then the checksum, 513-byte memo and padding cases. | Valid ZIP-321 that the lab's policy blocks, and a distinct error for each malformed input. |
+| 70–90 s | Open **Matrix** and download the Markdown table. | Your recorded runs with build, source, verdict and reason. A reload clears the session. |
+
+### Live Testnet run (macOS, Linux or WSL)
+
+1. Run `node scripts/check-nu8.mjs` from the project root. It checks the public Testnet lightwalletd servers using curl with HTTP/2. Pick one that reports `test`, branch `42e13092` and a height of at least 4,726,000. A server tip alone does not prove wallet sync or inclusion. [Build and endpoint details](docs/nu8-ecosystem-matrix.md)
+2. Create a private directory outside the checkout. Set `RUN` to its absolute path, `D` to the devtool binary, `BUILD` to `zcash-devtool@8e760fe8`, `B` to the recipient wallet directory and `S` to the checked server's `host:port`. Create separate Testnet wallets A and B under `RUN` with `wallet init -n test`. Fund A with TAZ and create B's address with `wallet generate-address --pool orchard`. [Exact CLI commands](docs/watcher-nu8-audit.md)
+3. In **New Live Test**, paste B's fresh address, confirm that you checked it in wallet B, and generate a unique test code. Copy the URI and review the recipient, amount and fee in wallet A before you confirm the payment. The lab never signs or broadcasts.
+4. Once the payment is mined, open **Observation → Local watcher command** and run it from the project root. The watcher runs `get-info`, `sync`, `enhance` and `list-tx`. Import `$RUN/observation.json` and check the selected output against wallet B. [Watcher options](scripts/LOCAL-WATCHER.md)
+
+#### Run and promote
+
+After you have checked the live result:
+
+```sh
+npm run promote-live -- "$RUN/observation.json"
 npm run build
 npm run preview
 ```
 
-Open the printed loopback URL. No wallet, account or coins are needed for the review. Installation can require internet access. Once loaded, the browser workbench runs offline. For development, run `npm run dev` and refresh manually after changes.
+The watcher saves the original expected amount and code separately from the observation. The [promotion script](scripts/promote-live-fixture.mjs) accepts one confirmed, consistent watcher candidate. For an older watcher file without these criteria, pass a second private JSON file with the original `amountZatoshi` string and `memoText`. Never reconstruct the expected values from the receipt.
 
-## Review in 90 seconds
-
-| Time | Action | Expected result |
-| --- | --- | --- |
-| 0–15 s | In **Workbench**, choose **Demo Pass**. Open **Parsed ZIP-321** and **Record Run to Matrix**. | **MATCH** for 100000 zatoshi and a 16-byte memo. The source says **SIMULATED**. Never pay a fixture QR. |
-| 15–35 s | Choose **Simulated Mismatch**. Expand **Preview Redacted Output**, switch to Markdown and click **Copy GitHub Issue**. Record this run too. | The final B becomes X. **MEMO_MISMATCH** appears even though the URI parses. The clipboard contains the redacted issue. Nothing is posted. |
-| 35–50 s | Open **Matrix**. Download the Markdown table or JSON. | Both rows show build, source, verdict, reason and available height. A reload clears the session. |
-| 50–75 s | In **ZIP-321 Inspector**, choose **Multiple recipients**, then try checksum, 513-byte memo and padding cases. | The two-recipient example is valid ZIP-321 and blocked by lab policy. The malformed inputs show distinct errors. Inspection never launches a wallet. |
-| 75–90 s | Return to **Workbench → Demo Pass**. Drop [the simulated observation](fixtures/observation.simulated.json) on **Import Observation JSON** twice. | The first import reproduces the mismatch. The second yields **DUPLICATE**. |
-
-![Simulated comparison showing the altered memo and report controls](screenshots/v2-mismatch.png)
-
-[Simulated match](screenshots/v2-match.png) · [Read-only inspector](screenshots/v2-inspector.png)
-
-## What the lab checks
-
-- **Request.** The [ZIP-321 parser](src/zip321.ts) uses integer zatoshi throughout. [WASM validation](src/address.ts) checks the Unified Address and compares its normalized encoding to the re-encoded Orchard receiver. The workbench requires one Testnet recipient, a positive amount and a printable ASCII code. The inspector shows protocol validity separately from these rules. Custom assets remain unsupported.
-- **Observation.** Enter wallet B's display manually or use the [watcher](scripts/LOCAL-WATCHER.md). Schema v1 expects TESTNET, source, status, walletBuild and schemaVersion 1. Supply the amount as an unsigned zatoshi string. Text uses `memoText` and `WALLET_TEXT`. Bytes use unpadded `memoBase64url` and `RAW_BYTES`.
-- **Verdict.** Compare the exact amount and memo bytes without trimming or Unicode normalization. The diff marks additions, deletions and invisible characters. Missing evidence, an explicitly empty manual memo, duplicate rows, unconfirmed outputs and regressed confirmations have distinct handling.
-- **Report.** Preview JSON or Markdown before export. A fresh salt is used per JSON download. Matrix rows and GitHub issues omit fingerprints. Free-form build labels are withheld.
-
-## NU8 Testnet and wallet evidence
-
-[ZIP 280](https://zips.z.cash/zip-0280) gives the public Testnet activation height of **4,726,000**. The [Zcash Foundation notice](https://forum.zcashcommunity.com/t/nu8-update/60063) identifies branch **42e13092**. The lab targets [ZIP-316](https://zips.z.cash/zip-0316) Orchard-only receivers and checks [ZIP-321](https://zips.z.cash/zip-0321) payment requests.
-
-The [December 12 ecosystem snapshot](docs/nu8-ecosystem-matrix.md) links to individual Zingo, Zodl and devtool builds and distinguishes published software from tested behavior. The planned CLI is [zcash-devtool 8e760fe8](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). Its [NU8 integration](https://github.com/zcash/zcash-devtool/pull/282) and the dated server checks do not establish shielded memo delivery.
-
-| Source | What it means |
-| --- | --- |
-| SIMULATED | Manufactured data for repeatable tests. |
-| MANUAL_WALLET | A person transcribed the wallet display. |
-| LOCAL_WATCHER | An observation derived from wallet B's local CLI output. |
-| RECORDED_TESTNET | Redacted replay of a previously checked Testnet observation. |
+Promotion writes only a redacted `fixtures/recorded-testnet.json`, and rebuilding makes **Recorded Testnet** the first preset. Review the metadata before committing. Delete the fixture and rebuild to return to the simulated default.
 
 ### Live evidence checklist
 
-Fill these fields only from the actual run. If the run is blocked, document the blocker and retain the simulated demo. Do not publish private files, a full txid, a raw URI or a live QR here.
+Fill these fields only from the actual run. If the run is blocked, document the blocker and keep the simulated demo. Do not publish private files, a full txid, a raw URI or a live QR here.
 
 | Evidence | Status |
 | --- | --- |
@@ -67,53 +157,40 @@ Fill these fields only from the actual run. If the run is blocked, document the 
 | Redacted wallet B screenshot, comparison and report links | [FILL_AFTER_LIVE_NU8_RUN] |
 | Verdict, limitations or blocker | [FILL_AFTER_LIVE_NU8_RUN] |
 
-### Run and promote
-
-#### WSL2 setup
-
-1. In Linux x64 under WSL2, install Node 24 and the pinned Linux x64 `zcash-devtool` build. Run `node scripts/check-nu8.mjs` from the project root to check the public Testnet endpoints using curl with HTTP/2. Pick one that reports `test`, branch `42e13092` and a height of at least 4,726,000. A server tip alone cannot establish wallet sync or inclusion. [Build and endpoint details](docs/nu8-ecosystem-matrix.md)
-2. Create a private directory outside the checkout in the WSL filesystem. Set `RUN` to that absolute path, `D` to the devtool executable, `BUILD` to `zcash-devtool@8e760fe8` for the pinned build, `B` to the absolute path of the recipient wallet directory, and `S` to the checked server's `host:port`. Set up separate Testnet wallets A and B under `RUN` using `wallet init -n test`. Fund A with TAZ and use `wallet generate-address --pool orchard` for B. [Pinned CLI commands](docs/watcher-nu8-audit.md)
-3. In **New Live Test**, verify B's freshly generated address against the wallet and generate a unique test code. Copy the URI and review the recipient, amount and fee in wallet A before confirming payment. The app never signs or broadcasts.
-4. Once the payment is mined, expand **Observation → Local watcher command** and run it from the project root in the same WSL shell. The CLI runs get-info, sync, enhance and list-tx. Import `$RUN/observation.json` and verify the selected output against wallet B. [Watcher options](scripts/LOCAL-WATCHER.md)
-
-After verifying the live result, run the following commands from the project root in the same WSL shell.
+## Testing
 
 ```sh
-npm run promote-live -- "$RUN/observation.json"
-npm run build
-npm run preview
+npm run verify     # everything below, in the same order as CI
 ```
 
-The watcher saves the original expected amount and code separately from the observation. The [promotion script](scripts/promote-live-fixture.mjs) accepts one confirmed, consistent watcher candidate. For an older watcher file lacking criteria, pass a second private JSON file containing the original `amountZatoshi` string and `memoText`. Never reconstruct the expected values from the receipt.
+| Command | What it covers | Result on macOS, Node 26 |
+| --- | --- | --- |
+| `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
+| `npm run build` | Typecheck plus production build | Passed |
+| `npm test` | 222 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 222 passed, 0 skipped |
+| `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
+| `npx playwright install chromium` then `npm run test:e2e` | 23 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 23 passed, 0 skipped |
 
-Promotion writes only a redacted `fixtures/recorded-testnet.json`. Rebuilding makes **Recorded Testnet** the primary preset. Review metadata before committing. Removing the fixture and rebuilding restores the simulated default.
+[GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for every push and pull request, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
 
-**CSV limitation.** The [pinned formatter](https://github.com/zcash/zcash-devtool/blob/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce/src/commands/wallet/list_tx.rs#L297-L305) prints a blank cell for multiple memo states. With normal matching, a blank cell cannot match the generated code. In opt-in amount-only mode a unique blank candidate yields `CSV_MEMO_UNAVAILABLE` with no observed memo fields. Dated rows require rechecking, undated rows stay pending. Neither can be promoted. CSV provides display text, no per-output txid, height or confirmation count.
+Watcher tests use synthetic CSV and mock executables. They do not prove real signing, delivery or node behaviour.
 
-## Threat model
+## Project Limitations
 
-- **Protected data.** Full addresses, URI/QR, full txid, amounts, memo contents and arbitrary notes are excluded from the default exports. Keep unrelated payments out of the test wallet. Treat the original QR and observation as sensitive.
-- **Controls.** The browser uses local WASM and QR generation, session memory, a 32 KiB file limit and a heuristic guard for key patterns and seed-like word sequences. No browser RPC, analytics, third-party assets or persistent app storage. The guard can miss unusual encodings or flag ordinary prose. Never enter secrets.
-- **Trust boundaries.** The watcher and server checker run separately and can contact network services. Wallet endpoints may see connection metadata. Shell history, OS clipboard, downloaded files, screenshots, extensions and compromised devices remain outside the page's control. Reports may still identify a build or block.
-- **Evidence limits.** Provenance is self-reported. A match cannot authenticate a wallet, prove ownership or guarantee finality. Explorers can corroborate inclusion without revealing the decrypted memo. Multiline CSV can be ambiguous. Use isolated accounts and recheck uncertain results.
+- **The live NU8 run is pending.** Until the [evidence table](#live-evidence-checklist) is filled in, every result is simulated or supplied by the person testing.
+- **Testnet and Orchard-only.** The workbench accepts one recipient with an Orchard-only Testnet Unified Address. Mainnet, Sapling, transparent addresses, multiple recipients and custom assets are out of scope, though the inspector still parses them. The separate Bonsai network is not supported.
+- **Self-reported evidence.** A MATCH cannot authenticate a wallet, prove ownership or guarantee finality. Observations come from a person or from wallet B's own CLI output. An explorer can confirm inclusion but cannot see the decrypted memo.
+- **CSV contract.** `zcash-devtool list-tx --mode csv` prints a blank memo cell for several different memo states and does not escape commas or newlines. The watcher therefore only matches short, single-line ASCII codes. Record Unicode stress-pack memos by manual entry, and use an isolated wallet B.
+- **Heuristic privacy guard.** It recognizes common key prefixes and 12-word English BIP-39 phrases. It can miss unusual encodings or phrases in other wordlists, and it may flag ordinary text. Never enter secrets.
+- **Outside the page's control.** Shell history, the system clipboard, downloaded files, screenshots, browser extensions and compromised devices. Wallet endpoints may see connection metadata.
+- **Dependencies.** Address decoding uses the older `@elemental-zcash/zaddr_wasm_parser` 0.2.0. Receiver types it does not know are shown as unknown, and the workbench only accepts addresses it can fully decode.
 
-Serve only `dist/` for static hosting. Apply `dist/_headers` as HTTP headers and serve WASM as application/wasm. Local dev and preview already set CSP, no-referrer, nosniff and no-store.
+## Demo
 
-## Verification
+- **Video (≤ 3 min):** [FILL_DEMO_VIDEO_LINK]
+- **Live demo:** [FILL_LIVE_DEMO_URL] (static `dist/` with the same headers as `npm run preview`)
+- **Screenshots:** [Simulated mismatch](screenshots/v2-mismatch.png) · [Simulated match](screenshots/v2-match.png) · [ZIP-321 inspector](screenshots/v2-inspector.png) · [Stress pack](screenshots/v2-stress-pack.png)
 
-| Command | v2.1 result on Windows |
-| --- | --- |
-| `npm run typecheck` | Passed |
-| `npm run build` | Passed |
-| `npm test` | 161 Vitest tests passed, 0 skipped |
-| `npm run test:e2e` | 19 Playwright tests passed, 0 skipped |
-| `node --test scripts/local-watcher.test.mjs` | 7 original audit checks passed separately, 0 skipped |
+### Attribution
 
-Install the Chromium shell with `npx playwright install chromium --only-shell` if needed. The suite covers 320, 375 and 1440 px widths, local WASM, keyboard focus, drag-and-drop, redaction, downloads and clipboard. No external browser requests were observed. Wallet tests use synthetic CSV and mock executables. The separate audit checks overlap the Vitest suite.
-
-## Advance work, AI and attribution
-
-- **Pre-event development.** We worked on Memo Relay Lab on December 12–13, 2026. Our first version included the request and observation comparison, the ZIP-321 parser, the watcher and tests. We then added the inspector, compatibility matrix, report previews, memo diffs, import checks and recorded replay workflow. We integrated the NU8 watcher findings and polished the demo before the event.
-- **AI assistance.** We used OpenAI Codex and LLM tooling to help scaffold code, generate tests, cross-check sources and draft documentation. Codex also assisted with browser verification and release packaging.
-- **Verification status.** Live NU8 Testnet verification is pending. The cases included here use simulated observations and mock wallet output.
-- **Attribution.** Kris Nuttycombe and Daira-Emma Hopwood authored ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy’s readiness notes supplied the public decoder fixture. The 23 vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. Runtime dependencies include React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), plus @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy’s notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Dependency lockfile](package-lock.json)
+Kris Nuttycombe and Daira-Emma Hopwood wrote ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy's readiness notes supplied the public decoder fixture. The 23 vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. The BIP-39 English wordlist comes from [bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). Runtime dependencies are React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), and @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy's notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Lockfile](package-lock.json)
