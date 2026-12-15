@@ -152,6 +152,15 @@ describe('redacted JSON', () => {
   })
 })
 
+describe('confirmation edge cases', () => {
+  it('names zero confirmations and empty watcher results precisely', () => {
+    expect(reconcile(request, { ...observation, txid: undefined, confirmations: 0 }))
+      .toMatchObject({ status: 'NEEDS_RECHECK', codes: ['ZERO_CONFIRMATIONS'] })
+    expect(reconcile(request, { ...observation, txid: undefined, matchCount: 0 }))
+      .toMatchObject({ status: 'NEEDS_RECHECK', codes: ['NO_MATCHING_OUTPUT'] })
+  })
+})
+
 describe('wallet build labels', () => {
   it.each([
     'zingo-pc@3.0.0',

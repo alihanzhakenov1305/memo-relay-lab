@@ -49,6 +49,8 @@ export type VerdictCode =
   | 'DUPLICATE_CANDIDATES'
   | 'DUPLICATE_OBSERVATION'
   | 'CONFIRMATION_REGRESSED'
+  | 'ZERO_CONFIRMATIONS'
+  | 'NO_MATCHING_OUTPUT'
   | 'BLOCK_CHANGED'
   | 'OBSERVATION_CHANGED';
 
@@ -305,8 +307,8 @@ export function comparePayload(
   if (prior && evidenceKey(data) === evidenceKey(prior))
     return outcome('DUPLICATE', ['DUPLICATE_OBSERVATION']);
   if (data.status === 'PENDING') return outcome('PENDING', ['UNCONFIRMED']);
-  if (data.confirmations === 0 || data.matchCount === 0)
-    return outcome('NEEDS_RECHECK', ['CONFIRMATION_REGRESSED']);
+  if (data.confirmations === 0) return outcome('NEEDS_RECHECK', ['ZERO_CONFIRMATIONS']);
+  if (data.matchCount === 0) return outcome('NEEDS_RECHECK', ['NO_MATCHING_OUTPUT']);
 
   const codes: VerdictCode[] = [];
   if (data.amountZatoshi === undefined) codes.push('AMOUNT_MISSING');
@@ -434,6 +436,8 @@ export async function redactComparison(
     'DUPLICATE_CANDIDATES',
     'DUPLICATE_OBSERVATION',
     'CONFIRMATION_REGRESSED',
+    'ZERO_CONFIRMATIONS',
+    'NO_MATCHING_OUTPUT',
     'BLOCK_CHANGED',
     'OBSERVATION_CHANGED',
   ];

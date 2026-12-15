@@ -30,6 +30,8 @@ const DETAIL: Record<string, string> = {
   DUPLICATE_CANDIDATES: 'More than one received output matches this request.',
   DUPLICATE_OBSERVATION: 'This observation was already applied.',
   CONFIRMATION_REGRESSED: 'Confirmation metadata moved backwards.',
+  ZERO_CONFIRMATIONS: 'The observation reports zero confirmations. Wait for a block and check again.',
+  NO_MATCHING_OUTPUT: 'Wallet B listed no matching received output.',
   BLOCK_CHANGED: 'Block height changed. Check the wallet again.',
   OBSERVATION_CHANGED: 'This observation changed since it was first applied.',
   AMOUNT_MISMATCH: 'The received amount differs.',
