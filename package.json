@@ -12,8 +12,10 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:watcher": "node --test scripts/local-watcher.test.mjs",
     "test:e2e": "playwright test",
-    "screenshots": "node scripts/update-screenshots.mjs"
+    "screenshots": "node scripts/update-screenshots.mjs",
+    "verify": "npm run build && npm test && npm run test:watcher && npm run test:e2e"
   },
   "dependencies": {
     "@elemental-zcash/zaddr_wasm_parser": "0.2.0",
