@@ -176,3 +176,10 @@ describe('wallet build labels', () => {
     expect(walletVersion('zingo-pc@3.0.0', ['3.0.0'])).toBeNull()
   })
 })
+
+describe('observation file limits', () => {
+  it('explains oversized and malformed files', () => {
+    expect(() => parseObservation('x'.repeat(40_000))).toThrow('exceeds 32 KB')
+    expect(() => parseObservation('{')).toThrow('not valid JSON')
+  })
+})

@@ -10,7 +10,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { ORCHARD_TEST_FIXTURE, requireOrchardTestnet, validZipAddress } from './address';
 import { formatAmount, generateZip321, memoToText, parseAmount, parseZip321, textToMemo } from './zip321';
-import { parseObservation, reconcile, type Observation, type RequestEvidence } from './reconcile';
+import {
+  MAX_OBSERVATION_BYTES,
+  parseObservation,
+  reconcile,
+  type Observation,
+  type RequestEvidence,
+} from './reconcile';
 
 const DEMO = { address: ORCHARD_TEST_FIXTURE, amount: '0.001', memo: 'MRL-20261212-A-B' };
 const BLANK = { address: '', amount: '0.001', memo: '' };
@@ -74,7 +80,7 @@ const WATCHER_NOTES: Record<string, string> = {
   CSV_UNSUPPORTED: 'The wallet history layout was unexpected. Try manual entry.',
 };
 const EMPTY_STATE = { current: null as Observation | null, previous: null as Observation | null };
-const MAX_FILE = 32_768;
+const MAX_FILE = MAX_OBSERVATION_BYTES;
 
 function simulated(mode: 'pass' | 'mismatch'): Observation {
   return {

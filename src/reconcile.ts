@@ -1,6 +1,8 @@
 /** The comparison is local and measures the wallet observation supplied by the user.
  * It does not independently verify a node, chain proof, wallet identity, or memo transport. */
 export const NU8_HEIGHT = 4_726_000;
+/** One limit for observation files in the browser, the promotion script and the parser. */
+export const MAX_OBSERVATION_BYTES = 32_768;
 export const OBSERVATION_SOURCES = [
   'RECORDED_TESTNET',
   'LOCAL_WATCHER',
@@ -84,6 +86,8 @@ function invalid(field: string): never {
     'memo representation': 'supply either memoText (WALLET_TEXT) or memoBase64url (RAW_BYTES)',
     memoEncoding: 'use WALLET_TEXT or RAW_BYTES',
     object: 'expected one JSON object',
+    'file size': 'the file exceeds 32 KB',
+    JSON: 'the file is not valid JSON',
   };
   throw new Error(
     'Invalid observation: ' + field + ' — ' + (hints[field] ?? 'expected an unsigned 32-bit integer'),
@@ -129,7 +133,7 @@ function walletMemo(text: string): Uint8Array {
 /** Validate the import; rebuild a closed shape. Unknown properties are never stored. */
 export function parseObservation(input: unknown): Observation {
   if (typeof input === 'string') {
-    if (input.length > 65_536) return invalid('file size');
+    if (input.length > MAX_OBSERVATION_BYTES) return invalid('file size');
     try {
       input = JSON.parse(input);
     } catch {

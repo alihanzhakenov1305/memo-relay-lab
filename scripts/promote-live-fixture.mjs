@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { guardJson, safeCode } from '../src/guard.ts';
-import { parseObservation, redactComparison, comparePayload } from '../src/reconcile.ts';
+import { MAX_OBSERVATION_BYTES, parseObservation, redactComparison, comparePayload } from '../src/reconcile.ts';
 
 const target = fileURLToPath(new URL('../fixtures/recorded-testnet.json', import.meta.url));
 
 async function readPrivate(path) {
-  if ((await stat(path)).size > 32768) throw new Error('File exceeds 32 KB.');
+  if ((await stat(path)).size > MAX_OBSERVATION_BYTES) throw new Error('File exceeds 32 KB.');
   return guardJson(new TextDecoder('utf-8', { fatal: true }).decode(await readFile(path)));
 }
 
