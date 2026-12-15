@@ -8,6 +8,8 @@ export class Zip321Error extends Error {
     this.name = 'Zip321Error';
   }
 }
+/** Interoperability notes for inputs that parse, but that some wallets may treat differently. */
+export type Zip321Warning = 'NON_LOWERCASE_SCHEME';
 const reject = (code: string): never => { throw new Zip321Error(code); };
 const BASE = 100_000_000n;
 export const MAX_ZATOSHI = 21_000_000n * BASE;
@@ -71,9 +73,14 @@ const checkedAddress = (raw: string, validator: AddressValidator) => {
   try { return validator(raw); } catch { return reject('INVALID_ADDRESS'); }
 };
 
-export function parseZip321(uri: string, validator: AddressValidator): { payments: Payment[] } {
+export function parseZip321(
+  uri: string,
+  validator: AddressValidator,
+): { payments: Payment[]; warnings: Zip321Warning[] } {
   if (uri.length > LIMIT) return reject('URI_TOO_LONG');
-  if (!uri.startsWith('zcash:') || CONTROL.test(uri)) return reject('INVALID_URI');
+  // RFC 3986 schemes are case-insensitive; QR alphanumeric mode often uppercases them.
+  if (!/^zcash:/i.test(uri) || CONTROL.test(uri)) return reject('INVALID_URI');
+  const warnings: Zip321Warning[] = uri.startsWith('zcash:') ? [] : ['NON_LOWERCASE_SCHEME'];
   const main = uri.slice(6), question = main.indexOf('?');
   const primary = question === -1 ? main : main.slice(0, question);
   if (primary.startsWith('//')) return reject('HIERARCHICAL_URI');
@@ -95,6 +102,10 @@ export function parseZip321(uri: string, validator: AddressValidator): { payment
     const bits = PARAM.exec(key);
     if (!bits) return reject('INVALID_PARAMETER');
     const [, name, index = ''] = bits;
+    // A known name in another case would be ignored by one wallet and honoured by another.
+    const lower = name.toLowerCase();
+    if (lower !== name && (KNOWN.has(lower) || lower.startsWith('req-')))
+      return reject('AMBIGUOUS_PARAMETER_CASE');
     if (KNOWN.has(name) && eq === -1) return reject('INVALID_PARAMETER');
     if (!TYPED.has(name) && !QUERY.test(raw)) return reject('INVALID_QUERY_ENCODING');
     if (name.startsWith('req-') && !/^req-[A-Za-z][A-Za-z0-9+-]*$/.test(name)) return reject('INVALID_PARAMETER');
@@ -126,7 +137,7 @@ export function parseZip321(uri: string, validator: AddressValidator): { payment
     if (message !== undefined) payment.message = decodeQuery(message);
     payments.push(payment);
   }
-  return { payments };
+  return { payments, warnings };
 }
 
 export function generateZip321(payment: Payment, validator: AddressValidator): string {

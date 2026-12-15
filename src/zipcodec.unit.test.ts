@@ -83,3 +83,20 @@ describe('precision and exact grammar', () => {
     expect(() => memoToText(new Uint8Array([255]))).toThrow('INVALID_MEMO_UTF8');
   });
 });
+
+describe('URI case handling', () => {
+  it('accepts an uppercase scheme and reports it as an interoperability note', () => {
+    const upper = parseZip321('ZCASH:' + U + '?amount=1', validate);
+    expect(upper.payments[0].amount).toBe(100_000_000n);
+    expect(upper.warnings).toEqual(['NON_LOWERCASE_SCHEME']);
+    expect(parseZip321('zcash:' + U + '?amount=1', validate).warnings).toEqual([]);
+    expect(generateZip321({ address: U, amount: 1n }, validate).startsWith('zcash:')).toBe(true);
+  });
+  it.each(['?AMOUNT=1', '?amount=1&Memo=QQ', '?amount=1&REQ-future=1', '?address.1=' + U + '&Amount.1=1'])(
+    'rejects a known parameter name in another case: %s',
+    (query) => rejects('zcash:' + U + query, 'AMBIGUOUS_PARAMETER_CASE'),
+  );
+  it('still ignores unknown optional parameters', () => {
+    expect(parse('zcash:' + U + '?amount=1&Foo=bar')[0].amount).toBe(100_000_000n);
+  });
+});
