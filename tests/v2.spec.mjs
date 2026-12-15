@@ -266,9 +266,12 @@ test('tabs show keyboard focus only and the mismatch preset uses a neutral selec
     await expect(tab).toHaveCSS('outline-style', 'none');
   }
   await page.keyboard.press('Shift+Tab');
+  const stress = button(page, 'Stress Pack');
+  await expect(stress).toBeFocused();
+  await expect(stress).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Shift+Tab');
   const inspector = button(page, 'ZIP-321 Inspector');
   await expect(inspector).toBeFocused();
-  await expect(inspector).toHaveCSS('outline-style', 'solid');
   await inspector.press('Enter');
   await expect(page.locator('.inspection')).toContainText('100000 zatoshi');
 });
@@ -353,4 +356,19 @@ test('the inspector names the ZIP-302 memo type and flags an uppercase scheme', 
   await area.fill('zcash:' + U + '?amount=1&memo=_w');
   await expect(page.getByTestId('zip302')).toHaveText('Arbitrary data (0xFF)');
   await expect(page.locator('.inspection')).not.toContainText('NON_LOWERCASE_SCHEME');
+});
+test('the stress pack exports address-free vectors and loads a case into a live test', async ({ page }) => {
+  await button(page, 'Stress Pack').click();
+  await expect(page.locator('.stress-case')).toHaveCount(9);
+  const body = await download(page, 'Download vectors (JSON)');
+  const pack = JSON.parse(body);
+  expect(pack.cases).toHaveLength(9);
+  expect(body).not.toContain(vectors.addresses.U);
+  await button(page, 'Use Mixed line breaks in a live test').click();
+  await expect(page.getByTestId('verdict')).toHaveText('PENDING');
+  await expect(page.locator('.byte-count')).toHaveText('29 / 512 bytes · UTF-8');
+  await button(page, 'Stress Pack').click();
+  await button(page, 'Use 512-byte maximum in a live test').click();
+  await expect(page.locator('.byte-count')).toHaveText('512 / 512 bytes · UTF-8');
+  await fits(page);
 });

@@ -2,6 +2,8 @@ import { Icon } from './Icon';
 import { Matrix, Report } from './Reports';
 import { Inspector } from './ProtocolInspector';
 import { Handoff } from './Handoff';
+import { StressPack } from './StressPack';
+import { APP_VERSION } from './version';
 import { MemoComparison } from './MemoComparison';
 import type { MatrixRow } from './exports';
 import { BLOCKED, guardInput, guardJson } from './guard';
@@ -240,6 +242,26 @@ export function App() {
     setObsError('');
     setCopyNotice('');
   }
+  /** Start (or continue) a live test with a stress-pack memo, keeping a live recipient address. */
+  function loadStressMemo(memo: string) {
+    obsEpoch.current++;
+    invalidateReport();
+    if (mode === 'live') setDraft((old) => ({ ...old, memo }));
+    else {
+      setMode('live');
+      setDraft({ ...BLANK, memo });
+      setConfirmedAddress(false);
+    }
+    setObs(EMPTY_STATE);
+    setManual(EMPTY_MANUAL);
+    setEmptyMemo(false);
+    setImported('');
+    setObsError('');
+    setCopyNotice('');
+    setWarning('');
+    setPage('Workbench');
+    window.scrollTo({ top: 0 });
+  }
   function observe(value: Observation) {
     invalidateReport();
     setObs((old) => ({ current: value, previous: old.current }));
@@ -355,10 +377,10 @@ export function App() {
             <span className="brand-icon">
               <Icon name="logo" size={23} />
             </span>
-            Memo Relay Lab<span className="version">V2.1</span>
+            Memo Relay Lab<span className="version">V{APP_VERSION}</span>
           </div>
           <nav className="tabs" aria-label="Lab tools">
-            {['Workbench', 'ZIP-321 Inspector', 'Matrix'].map((name) => (
+            {['Workbench', 'ZIP-321 Inspector', 'Stress Pack', 'Matrix'].map((name) => (
               <button
                 key={name}
                 aria-pressed={page === name}
@@ -389,6 +411,7 @@ export function App() {
         <div hidden={page !== 'ZIP-321 Inspector'}>
           <Inspector />
         </div>
+        {page === 'Stress Pack' && <StressPack use={loadStressMemo} />}
         {page === 'Matrix' && (
           <Matrix
             rows={rows}
@@ -550,17 +573,19 @@ export function App() {
                       </small>
                     </label>
                     <div className="memo-field">
-                      <label className="field">
-                        Memo code
-                        <input
-                          className="mono"
+                      <div className="field">
+                        <label htmlFor="request-memo">Memo code</label>
+                        <textarea
+                          id="request-memo"
+                          className="mono memo-input"
+                          rows={1}
                           value={draft.memo}
                           maxLength={512}
                           spellCheck={false}
                           autoComplete="off"
                           onChange={(event) => updateDraft({ memo: event.target.value })}
                         />
-                      </label>
+                      </div>
                       <small className="mono byte-count" aria-live="polite">
                         {memoBytes(draft.memo)} / 512 bytes · UTF-8
                       </small>

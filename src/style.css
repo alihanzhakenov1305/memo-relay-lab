@@ -1153,3 +1153,36 @@ footer span:first-child {
     scroll-margin-top: 20px;
   }
 }
+.stress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.stress-case {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.stress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stress-memo {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.stress-case p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.memo-input {
+  resize: vertical;
+}
