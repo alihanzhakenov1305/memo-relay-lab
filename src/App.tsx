@@ -134,7 +134,9 @@ export function App() {
     } catch (error) {
       if (stamp === obsEpoch.current)
         setObsError(
-          error instanceof DOMException ? 'Could not read this file. Choose a local JSON file.' : summary(error),
+          error instanceof DOMException
+            ? 'Could not read this file. Choose a local JSON file.'
+            : summary(error),
         );
     }
   }
@@ -168,6 +170,17 @@ export function App() {
       setObsError(summary(error));
     }
   }
+  const verdictPanel = (
+    <VerdictPanel
+      verdict={verdict}
+      evidence={evidence}
+      observation={observation}
+      replay={replay}
+      memo={draft.memo}
+      revision={revision}
+      record={(row) => setRows((old) => [...old, row])}
+    />
+  );
   function checkText(value: string, isTxid = false) {
     try {
       guardInput(value, isTxid);
@@ -247,53 +260,67 @@ export function App() {
           />
         )}
         <div hidden={page !== 'Workbench'}>
-          <section className="intro" aria-labelledby="title">
-            <div className="eyebrow">
-              <span /> ZCASH / WALLET QA
+          <div className="page-head">
+            <section className="intro" aria-labelledby="title">
+              <div className="eyebrow">
+                <span /> ZCASH / WALLET QA
+              </div>
+              <h1 id="title">Did the memo arrive?</h1>
+              <p>Compare a shielded request with wallet B’s receipt, then share a redacted report.</p>
+            </section>
+            <div className="scenario-wrap">
+              <nav className="scenario" aria-label="Quick scenarios">
+                <span className="micro scenario-label">SCENARIO</span>
+                {recording && (
+                  <button className="choice" aria-pressed={!!replay} onClick={() => demo('recorded')}>
+                    Recorded Testnet
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="choice"
+                  aria-pressed={mode === 'pass'}
+                  onClick={() => demo('pass')}
+                >
+                  <Icon name="check" />
+                  Demo Pass
+                </button>
+                <button
+                  type="button"
+                  className="choice mismatch-choice"
+                  aria-pressed={mode === 'mismatch'}
+                  onClick={() => demo('mismatch')}
+                >
+                  <Icon name="minus" />
+                  Simulated Mismatch <span className="choice-note">(Memo Corrupted)</span>
+                </button>
+                <button
+                  type="button"
+                  className="choice"
+                  aria-pressed={mode === 'live'}
+                  onClick={() => demo('live')}
+                >
+                  <Icon name="plus" />
+                  New Live Test
+                </button>
+              </nav>
+              <span className="scenario-note">
+                {replay
+                  ? 'RECORDED_TESTNET · redacted replay'
+                  : mode === 'pass'
+                    ? 'Simulated Placeholder · no transfer'
+                    : mode === 'mismatch'
+                      ? 'Simulated · one altered character'
+                      : 'Use only your own funded Testnet wallets'}
+              </span>
             </div>
-            <h1 id="title">Did the memo arrive?</h1>
-            <p>Compare a shielded request with wallet B’s receipt, then share a redacted report.</p>
-          </section>
-          <nav className="scenario" aria-label="Quick scenarios">
-            <span className="micro scenario-label">SCENARIO</span>
-            {recording && (
-              <button className="choice" aria-pressed={!!replay} onClick={() => demo('recorded')}>
-                Recorded Testnet
-              </button>
-            )}
-            <button type="button" className="choice" aria-pressed={mode === 'pass'} onClick={() => demo('pass')}>
-              <Icon name="check" />
-              Demo Pass
-            </button>
-            <button
-              type="button"
-              className="choice mismatch-choice"
-              aria-pressed={mode === 'mismatch'}
-              onClick={() => demo('mismatch')}
-            >
-              <Icon name="minus" />
-              Simulated Mismatch <span className="choice-note">(Memo Corrupted)</span>
-            </button>
-            <button type="button" className="choice" aria-pressed={mode === 'live'} onClick={() => demo('live')}>
-              <Icon name="plus" />
-              New Live Test
-            </button>
-            <span className="scenario-note">
-              {replay
-                ? 'RECORDED_TESTNET · redacted replay'
-                : mode === 'pass'
-                  ? 'Simulated Placeholder · no transfer'
-                  : mode === 'mismatch'
-                    ? 'Simulated · one altered character'
-                    : 'Use only your own funded Testnet wallets'}
-            </span>
-          </nav>
+          </div>
           <nav className="jump" aria-label="Comparison steps">
             {['Request', 'Observation', 'Verdict'].map((label, index) => (
               <button
                 key={label}
                 onClick={() => {
-                  const step = document.querySelectorAll<HTMLElement>('.work-grid h2, .verdict h2')[index];
+                  const step = document.querySelectorAll<HTMLElement>('.work-grid h2')[index];
                   if (!step) return;
                   step.tabIndex = -1;
                   step.focus();
@@ -335,6 +362,7 @@ export function App() {
                   </p>
                 </div>
               </section>
+              {verdictPanel}
             </div>
           ) : (
             <div className="work-grid">
@@ -370,17 +398,9 @@ export function App() {
                 }}
                 applyManual={applyManual}
               />
+              {verdictPanel}
             </div>
           )}
-          <VerdictPanel
-            verdict={verdict}
-            evidence={evidence}
-            observation={observation}
-            replay={replay}
-            memo={draft.memo}
-            revision={revision}
-            record={(row) => setRows((old) => [...old, row])}
-          />
         </div>
         <footer>
           <span>

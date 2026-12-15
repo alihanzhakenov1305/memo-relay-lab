@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { MemoComparison } from './MemoComparison';
 import { Report } from './Reports';
@@ -17,71 +18,91 @@ type Props = {
   record: (row: MatrixRow) => void;
 };
 
+/** One sentence under the status, so the verdict reads without the field list. */
+function headline({ status, amountDiff, memoDiff }: Verdict) {
+  if (status === 'MATCH') return 'Amount and memo bytes are identical.';
+  if (status === 'DUPLICATE') return 'This observation was already applied.';
+  if (status === 'NEEDS_RECHECK') return 'Check wallet B again before relying on this result.';
+  if (status === 'PENDING') return 'Waiting for a confirmed observation from wallet B.';
+  if (amountDiff && memoDiff) return 'Both the amount and the memo differ from the request.';
+  if (memoDiff) return 'The memo wallet B shows differs from the request.';
+  if (amountDiff) return 'The amount wallet B received differs from the request.';
+  return 'The observation does not match the request.';
+}
+
+function Pair({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="cmp-pair">
+      <span className="cmp-key">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 export function VerdictPanel({ verdict, evidence, observation, replay, memo, revision, record }: Props) {
   const amount = evidence ? formatAmount(evidence.amountZatoshi) : null;
   const seenAmount =
     observation?.amountZatoshi !== undefined ? formatAmount(BigInt(observation.amountZatoshi)) : null;
   const source = replay?.observation?.source ?? observation?.source;
+  const tone = verdict.status.toLowerCase();
   return (
     <section className="panel verdict" aria-labelledby="verdict-title">
-      <div className="panel-top verdict-heading">
+      <div className="panel-top">
         <span className="step">03</span>
         <div>
-          <h2 id="verdict-title">Verdict &amp; Redacted Report</h2>
-          <p>Compare the request and the recipient’s observation.</p>
-        </div>
-        <div className={'verdict-chip ' + verdict.status.toLowerCase()} data-testid="verdict" aria-live="polite">
-          <Icon name={verdict.status === 'MATCH' ? 'check' : 'minus'} />
-          {verdict.status}
+          <h2 id="verdict-title">Verdict</h2>
+          <p>The request against the recipient’s observation.</p>
         </div>
       </div>
       <div className="verdict-body">
         <div className="comparison">
+          <div className={'status-card ' + tone}>
+            <div className={'verdict-chip ' + tone} data-testid="verdict" aria-live="polite">
+              <span className="status-icon" aria-hidden="true">
+                <Icon name={verdict.status === 'MATCH' ? 'check' : 'minus'} size={14} />
+              </span>
+              {verdict.status}
+            </div>
+            <p>{headline(verdict)}</p>
+          </div>
           {replay ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>Field</th>
-                  <th>Recorded comparison</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>Amount</th>
-                  <td>{verdict.amountDiff ? 'Different' : 'Equal'}</td>
-                </tr>
-                <tr>
-                  <th>Memo</th>
-                  <td>{verdict.memoDiff ? 'Different' : 'Equal'}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div className="cmp">
+              <div className="cmp-field">
+                <span className="cmp-name">Amount</span>
+                <Pair label="Recorded">
+                  <span className="mono">{verdict.amountDiff ? 'Different' : 'Equal'}</span>
+                </Pair>
+              </div>
+              <div className="cmp-field">
+                <span className="cmp-name">Memo</span>
+                <Pair label="Recorded">
+                  <span className="mono">{verdict.memoDiff ? 'Different' : 'Equal'}</span>
+                </Pair>
+              </div>
+            </div>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Field</th>
-                  <th scope="col">Expected</th>
-                  <th scope="col">Observed</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Amount</th>
-                  <td className="mono">{amount ? amount + ' TAZ' : '—'}</td>
-                  <td className={'mono' + (verdict.amountDiff ? ' value-mismatch' : '')}>
+            <div className="cmp">
+              <div className="cmp-field">
+                <span className="cmp-name">Amount</span>
+                <Pair label="Expected">
+                  <span className="mono">{amount ? amount + ' TAZ' : '—'}</span>
+                </Pair>
+                <Pair label="Observed">
+                  <span className={'mono' + (verdict.amountDiff ? ' value-mismatch' : '')}>
                     {seenAmount ? seenAmount + ' TAZ' : '—'}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Memo</th>
-                  <td className="mono">{evidence ? memo : '—'}</td>
-                  <td>
-                    <MemoComparison expected={memo} observation={observation} bad={verdict.memoDiff} />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </span>
+                </Pair>
+              </div>
+              <div className="cmp-field">
+                <span className="cmp-name">Memo</span>
+                <Pair label="Expected">
+                  <span className="mono">{evidence ? memo : '—'}</span>
+                </Pair>
+                <Pair label="Observed">
+                  <MemoComparison expected={memo} observation={observation} bad={verdict.memoDiff} />
+                </Pair>
+              </div>
+            </div>
           )}
           {verdict.memoDiff && !replay && (
             <p className="privacy-note">

@@ -260,8 +260,8 @@ test('tabs show keyboard focus only and the mismatch preset uses a neutral selec
   await expect(page.locator('.inline-actions dt', { hasText: /^zatoshi$/ })).toBeVisible();
   const scenario = button(page, /Simulated Mismatch/);
   await scenario.click();
-  await expect(scenario).toHaveCSS('background-color', 'rgb(248, 248, 247)');
-  await expect(scenario).not.toHaveCSS('color', 'rgb(180, 35, 24)');
+  await expect(scenario).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(scenario).not.toHaveCSS('color', 'rgb(192, 40, 29)');
   for (const tab of await page.locator('.tabs button').all()) {
     await tab.click();
     await expect(tab).toHaveCSS('outline-style', 'none');
