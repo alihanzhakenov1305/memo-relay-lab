@@ -19,7 +19,7 @@ export function Handoff({ amount, memo }: { amount: bigint; memo: string }) {
       {command ? (
         <>
           <p className="field-note">
-            Run from the project root in WSL. Set D (devtool), BUILD, B (wallet directory), S (checked server)
+            Run from the project root in a macOS, Linux or WSL shell. Set D (devtool), BUILD, B (wallet directory), S (checked server)
             and RUN (private directory) as in the runbook. Use a generated code. Shell history may retain it.
           </p>
           <code>{command}</code>
