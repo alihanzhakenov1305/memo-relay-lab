@@ -343,3 +343,14 @@ test('a normalized Unicode memo is a mismatch with a named likely cause', async 
   await expect(page.locator('.codes')).toContainText('MEMO_UNICODE_NORMALIZED');
   await expect(page.locator('.codes')).toContainText('Unicode normalization');
 });
+test('the inspector names the ZIP-302 memo type and flags an uppercase scheme', async ({ page }) => {
+  await button(page, 'ZIP-321 Inspector').click();
+  const area = page.locator('.inspection textarea');
+  const U = vectors.addresses.U;
+  await area.fill('ZCASH:' + U + '?amount=1&memo=QUIAAA');
+  await expect(page.locator('.inspection')).toContainText('NON_LOWERCASE_SCHEME');
+  await expect(page.getByTestId('zip302')).toHaveText('Text (UTF-8) · wallets drop 2 trailing zero bytes');
+  await area.fill('zcash:' + U + '?amount=1&memo=_w');
+  await expect(page.getByTestId('zip302')).toHaveText('Arbitrary data (0xFF)');
+  await expect(page.locator('.inspection')).not.toContainText('NON_LOWERCASE_SCHEME');
+});

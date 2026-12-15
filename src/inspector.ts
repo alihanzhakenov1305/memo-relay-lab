@@ -35,11 +35,12 @@ export function inspect(
 ) {
   guardInput(uri);
   try {
-    const { payments } = parseZip321(uri, validate);
-    return { payments, error: null, policy: checkPolicy(payments, requireOrchard) };
+    const { payments, warnings } = parseZip321(uri, validate);
+    return { payments, warnings, error: null, policy: checkPolicy(payments, requireOrchard) };
   } catch (e) {
     return {
       payments: [],
+      warnings: [],
       error: e instanceof Zip321Error ? e.code : 'INVALID_URI',
       policy: 'INVALID_REQUEST',
     };

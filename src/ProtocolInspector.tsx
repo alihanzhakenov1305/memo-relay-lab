@@ -3,6 +3,7 @@ import { requireOrchardTestnet, validZipAddress, receiverSummary } from './addre
 import { inspect, presets } from './inspector';
 import { memoToText, type Payment } from './zip321';
 import { visible } from './diff';
+import { classifyMemo, MEMO_KIND_LABEL } from './zip302';
 
 const hints: Record<string, string> = {
   INVALID_ADDRESS: 'WASM could not validate the address or checksum.',
@@ -14,10 +15,16 @@ const hints: Record<string, string> = {
   MULTIPLE_RECIPIENTS: 'The lab accepts one recipient per run.',
   NOT_ORCHARD_TESTNET: 'Use an Orchard-only Testnet Unified Address.',
   UNSUPPORTED_ASSET: 'This decoder does not implement custom assets.',
+  AMBIGUOUS_PARAMETER_CASE: 'A known parameter is not lowercase; wallets may ignore or honour it.',
+};
+const warningText: Record<string, string> = {
+  NON_LOWERCASE_SCHEME:
+    'Valid per RFC 3986, but some wallet parsers match the "zcash:" scheme case-sensitively.',
 };
 function Recipient({ p, index }: { p: Payment; index: number }) {
   const { type, receivers, orchardOnly } = receiverSummary(p.address);
   let memo = 'Absent';
+  const zip302 = p.memo ? classifyMemo(p.memo) : null;
   if (p.memo) {
     try {
       memo = memoToText(p.memo) || '(empty)';
@@ -45,6 +52,15 @@ function Recipient({ p, index }: { p: Payment; index: number }) {
         <dd>{memo}</dd>
         <dt>Memo length</dt>
         <dd>{p.memo ? p.memo.length + ' bytes' : '—'}</dd>
+        {zip302 && (
+          <>
+            <dt>ZIP-302 type</dt>
+            <dd data-testid="zip302">
+              {MEMO_KIND_LABEL[zip302.kind]}
+              {zip302.strippedZeros ? ' · wallets drop ' + zip302.strippedZeros + ' trailing zero bytes' : ''}
+            </dd>
+          </>
+        )}
         {p.memo && visible(memo) !== memo && (
           <>
             <dt>Whitespace</dt>
@@ -120,6 +136,11 @@ export function Inspector() {
                   <span>{result.policy ? 'Blocked' : '✓ Allowed format'}</span>
                 </div>
               </div>
+              {result.warnings.map((w) => (
+                <p key={w} className="field-note">
+                  <code>{w}</code> {warningText[w]}
+                </p>
+              ))}
               {(result.error || result.policy) && (
                 <p className={result.error ? 'error' : 'field-note'}>
                   <code>{result.error || result.policy}</code> {hints[result.error || result.policy!]}
