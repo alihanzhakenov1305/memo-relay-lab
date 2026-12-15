@@ -29,7 +29,7 @@ test.beforeEach(async ({ page, context }) => {
       url.search ||
       r.method() !== 'GET' ||
       r.postData() ||
-      !/^\/(?:assets\/[a-z0-9_.-]+\.(?:css|js|wasm)|favicon\.ico)?$/i.test(url.pathname)
+      !/^\/(?:assets\/[a-z0-9_.-]+\.(?:css|js|wasm|woff2)|favicon\.ico)?$/i.test(url.pathname)
     ) {
       violations.push('unexpected request');
       return route.abort();

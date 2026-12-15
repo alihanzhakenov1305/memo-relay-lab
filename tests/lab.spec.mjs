@@ -20,6 +20,12 @@ test('production preview: WASM decodes U, QR is local, and pass is visibly simul
   expect(headers['content-security-policy']).toContain("'wasm-unsafe-eval'");
   expect(headers['content-security-policy']).not.toContain("'unsafe-eval'");
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).toContain("font-src 'self'");
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+  });
+  expect(fonts.map((family) => family.replaceAll('"', ''))).toContain('Inter Variable');
   expect(headers['referrer-policy']).toBe('no-referrer');
   expect(headers['x-content-type-options']).toBe('nosniff');
   await expect(page.getByLabel('Orchard-only Testnet address')).toHaveValue(U);
@@ -136,7 +142,7 @@ test('the complete UI flow attempts zero external requests or same-origin data s
       req.method() !== 'GET' ||
       req.postData() ||
       url.search ||
-      !/^\/$|^\/(?:assets\/[A-Za-z0-9_.-]+\.(?:js|css|wasm)|favicon\.ico)$/.test(url.pathname)
+      !/^\/$|^\/(?:assets\/[A-Za-z0-9_.-]+\.(?:js|css|wasm|woff2)|favicon\.ico)$/.test(url.pathname)
     ) {
       unexpected.push({ url: req.url(), method: req.method() });
       return route.abort();

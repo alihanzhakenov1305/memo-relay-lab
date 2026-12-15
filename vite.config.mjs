@@ -3,7 +3,7 @@ import { validateRecording } from './src/recording.ts';
 import { defineConfig } from 'vitest/config';
 
 const csp =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
 const headers = {
   'Content-Security-Policy': csp,
   'Referrer-Policy': 'no-referrer',
