@@ -2,8 +2,10 @@ import { BIP39_ENGLISH } from './bip39-english.ts';
 
 export const BLOCKED =
   'Privacy warning — possible seed phrase or private/viewing key. Input blocked. Use test data only.';
+// Bech32 human-readable parts of Zcash viewing/spending keys, BIP-32 extended keys and labelled secrets.
+// Must not follow a letter, so ordinary words that merely contain "uview" are not flagged.
 const key =
-  /(?:u(?:i|f)?view|secret-extended-key|secret-spending-key|zxviews?|zviews?|(?:x|t|y|z)prv|-----BEGIN [\w ]*PRIVATE KEY|(?:private|spending|viewing)[_ -]?key\s*[:=]|(?:mnemonic|seed(?: phrase)?)\s*[:=])/i;
+  /(?:(?<![a-z])(?:uview|uivk)(?:test|regtest)?1|(?<![a-z])zx?views?[a-z]*1|secret-extended-key|secret-spending-key|(?<![a-z])[xtyz]prv|-----BEGIN [\w ]*PRIVATE KEY|(?:private|spending|viewing)[_ -]?key\s*[:=]|(?:mnemonic|seed(?: phrase)?)\s*[:=])/i;
 const sensitiveJsonField =
   /"(?:seed(?:[_ -]?(?:phrase|words))?|mnemonic|(?:spending|private|viewing|secret)[_ -]?key|ufvk)"\s*:/i;
 const wif = /(?:^|[^a-zA-Z0-9])[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}(?![a-zA-Z0-9])/;
