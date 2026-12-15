@@ -1,55 +1,55 @@
-# Аудит watcher для NU8: zcash-devtool 8e760fe8
+# Watcher audit for NU8: zcash-devtool 8e760fe8
 
-**Исходники:** [полный GitHub SHA `8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce`](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). Проверены исходники именно этого коммита и файл из ранее переданного v1. Только чтение сети; живую транзакцию, заявку на кран и весь сценарий с реальным кошельком мы не запускали.
+**Source:** [full GitHub SHA `8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce`](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). We reviewed the source at exactly this commit and the file shipped with v1. Network access was read-only: we did not run a live transaction, a faucet request or the full real-wallet flow for this audit.
 
-## 1. Точный CLI
+## 1. Exact CLI
 
-Ниже `D` — бинарник, `A` и `B` — разные папки кошельков, `S` — один проверенный Testnet `host:port`. Создать папки заранее (`umask 077; mkdir -m 700 "$A" "$B"`): `init` создаёт файл identity, но не родительскую папку. При запросе mnemonic нажать Enter на пустой строке для нового тестового кошелька. Не помещать identity и seed в командную строку, чат или запись; передаётся только **путь** к файлу identity.
+Below, `D` is the binary, `A` and `B` are separate wallet directories, and `S` is one checked Testnet `host:port`. Create the directories first (`umask 077; mkdir -m 700 "$A" "$B"`): `init` creates the identity file but not its parent directory. When asked for a mnemonic, press Enter on an empty line to create a new test wallet. Never put an identity or seed on the command line, in chat or in a recording; only the **path** to the identity file is passed.
 
-| Действие | Команда | Что точно установлено |
+| Action | Command | What is established |
 |---|---|---|
-| Создать A | `"$D" wallet -w "$A" init -n test --name MRL-A -i "$A/identity.txt" -s "$S"` | `-n test` указать явно. Аналогично для B, с отдельным identity. [Аргументы](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L21-L53) · [приглашение и файл](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L93-L152). |
-| Orchard-only адрес | `"$D" wallet -w "$B" generate-address --pool orchard` | Скопировать только строку `Address:`. Выбранный пул обязателен, два других исключены; сам префикс `utest1` этого не гарантирует. [Реализация](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/gen_addr.rs#L32-L112). |
-| Предпочтительный перевод через URI | `"$D" wallet -w "$A" pay -i "$A/identity.txt" --payment-uri "$URI" -s "$S"` | CLI разбирает ZIP-321 и спрашивает подтверждение. Вводить `y` только после проверки B, суммы и комиссии. Флаг `--disable-confirmation` не использовать. [pay](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/pay.rs#L19-L85) · [подтверждение](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs#L245-L252). |
-| Перевод с явным memo (альтернатива, не шаг после pay) | `"$D" wallet -w "$A" send -i "$A/identity.txt" --address "$B_UA" --value 100000 --memo "$MEMO" -s "$S"` | `--value` в zatoshi, `--memo` — обычный UTF-8 текст, не base64url. У этой команды **нет запроса подтверждения**, поэтому в runbook используется `pay`. [Флаги и источник](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs). |
-| Сканирование B | `"$D" wallet -w "$B" sync -s "$S"` | Сканирует компактные блоки. Это не извлечение текста memo. [sync](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/sync.rs). |
-| Получить memo | `"$D" wallet -w "$B" enhance -s "$S"` | Загружает полную транзакцию для запроса enhancement, расшифровывает и сохраняет в базе. [enhance](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/enhance.rs#L117-L136). |
-| Прочитать B | `"$D" wallet -w "$B" list-tx --mode csv` | Читает локальную БД, без `-s`. Для просмотра вручную: `"$D" wallet -w "$B" list-tx`. [list_tx](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs). |
+| Create A | `"$D" wallet -w "$A" init -n test --name MRL-A -i "$A/identity.txt" -s "$S"` | Pass `-n test` explicitly. Same for B, with its own identity. [Arguments](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L21-L53) · [prompt and file](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L93-L152). |
+| Orchard-only address | `"$D" wallet -w "$B" generate-address --pool orchard` | Copy only the `Address:` line. The chosen pool is required and the other two are excluded; the `utest1` prefix alone does not guarantee this. [Implementation](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/gen_addr.rs#L32-L112). |
+| Preferred transfer via URI | `"$D" wallet -w "$A" pay -i "$A/identity.txt" --payment-uri "$URI" -s "$S"` | The CLI parses ZIP-321 and asks for confirmation. Type `y` only after checking B, the amount and the fee. Do not use `--disable-confirmation`. [pay](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/pay.rs#L19-L85) · [confirmation](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs#L245-L252). |
+| Transfer with an explicit memo (an alternative, not a step after `pay`) | `"$D" wallet -w "$A" send -i "$A/identity.txt" --address "$B_UA" --value 100000 --memo "$MEMO" -s "$S"` | `--value` is in zatoshi and `--memo` is plain UTF-8 text, not Base64URL. This command has **no confirmation prompt**, which is why the runbook uses `pay`. [Flags and source](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs). |
+| Scan B | `"$D" wallet -w "$B" sync -s "$S"` | Scans compact blocks. This does not retrieve memo text. [sync](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/sync.rs). |
+| Retrieve memos | `"$D" wallet -w "$B" enhance -s "$S"` | Fetches the full transaction for each enhancement request, decrypts it and stores it in the database. [enhance](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/enhance.rs#L117-L136). |
+| Read B | `"$D" wallet -w "$B" list-tx --mode csv` | Reads the local database, without `-s`. For a manual look: `"$D" wallet -w "$B" list-tx`. [list_tx](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs). |
 
-`get-info -s "$S"` показывает `server_uri`, `chain_name` и `chain_tip_height`, **но не branch ID**. Используйте `check-nu8.mjs` для проверки ветки. Пакет не утверждает, что рост серверной высоты доказывает подтверждение платежа или состояние сканирования B.
+`get-info -s "$S"` shows `server_uri`, `chain_name` and `chain_tip_height`, **but not the branch ID**. Use `check-nu8.mjs` to check the branch. The package does not claim that a rising server height proves the payment confirmed or that B has scanned it.
 
-## 2. Байтовый контракт CSV
+## 2. CSV byte contract
 
-Точный заголовок из [Rust](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L112-L124):
+Exact header from the [Rust source](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L112-L124):
 
 ```text
 Date,Action,Symbol,Volume,Currency,Account,Total,Price,Fee,FeeCurrency,Memo
 ```
 
-| № | Колонка | Фактическое значение |
+| # | Column | Actual value |
 |---|---|---|
-| 1 | Date | Из локального `block_time`. Формат `YYYY-MM-DD HH:mm:ss +00:00:00` для UTC; если `block_time` нет, перед первым разделителем пусто. Это не факт обнаружения в mempool и не счётчик подтверждений. |
-| 2 | Action | `RECEIVE` либо `SEND`. Строки для сдачи и внутренних переводов кошелька пропускаются. |
-| 3 | Symbol | `TAZ` на Testnet. |
-| 4 | Volume | Точное значение выхода, целая часть с минимальной шириной 3, ровно 8 десятичных знаков, пробел и тикер. Например, `  0.00100000 TAZ` с двумя ведущими пробелами. |
-| 5 | Currency | Всегда `USD`, не значение курса. |
-| 6 | Account | UUID с необязательным суффиксом ` (имя)`. Имя не экранируется; берите `MRL-B` без запятой и новой строки. |
-| 7 | Total | Пусто. |
-| 8 | Price | Пусто. |
-| 9 | Fee | Пусто, если неизвестна, иначе тем же форматтером, что и Volume. |
-| 10 | FeeCurrency | `TAZ` для Testnet, даже когда Fee пусто. |
-| 11 | Memo | `Memo::Text` через `to_string()`, как есть, без добавления кавычек/экранирования. `None`, `Memo::Empty`, `Memo::Future`, `Memo::Arbitrary` печатаются одинаково: пустое поле. |
+| 1 | Date | From the local `block_time`. Format `YYYY-MM-DD HH:mm:ss +00:00:00` for UTC; empty before the first separator when there is no `block_time`. This is not a mempool sighting and not a confirmation count. |
+| 2 | Action | `RECEIVE` or `SEND`. Change and internal wallet transfers are skipped. |
+| 3 | Symbol | `TAZ` on Testnet. |
+| 4 | Volume | The exact output value: integer part with a minimum width of 3, exactly 8 decimals, a space and the ticker. For example `  0.00100000 TAZ`, with two leading spaces. |
+| 5 | Currency | Always `USD`; not an exchange rate. |
+| 6 | Account | A UUID with an optional ` (name)` suffix. The name is not escaped; use `MRL-B`, with no comma or newline. |
+| 7 | Total | Empty. |
+| 8 | Price | Empty. |
+| 9 | Fee | Empty when unknown, otherwise formatted like Volume. |
+| 10 | FeeCurrency | `TAZ` on Testnet, even when Fee is empty. |
+| 11 | Memo | `Memo::Text` through `to_string()`, as is, with no quoting or escaping. `None`, `Memo::Empty`, `Memo::Future` and `Memo::Arbitrary` all print the same way: an empty field. |
 
-[Печать строки и пропуски выходов](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L274-L324) · [формат суммы](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/ui.rs#L8-L34) · [декодирование memo](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L213-L232) · [pinned librustzcash](https://github.com/zcash/librustzcash/blob/5cb957bc6fef32b598d94a0736d990c6788935c6/components/zcash_protocol/src/memo.rs#L213-L225).
+[Row printing and skipped outputs](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L274-L324) · [amount format](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/ui.rs#L8-L34) · [memo decoding](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs#L213-L232) · [pinned librustzcash](https://github.com/zcash/librustzcash/blob/5cb957bc6fef32b598d94a0736d990c6788935c6/components/zcash_protocol/src/memo.rs#L213-L225).
 
-- Это **не RFC 4180**. Считать ровно первые десять запятых разделителями; сохранять все оставшиеся запятые, кавычки и пробелы как часть memo. Многострочный текст не имеет безопасного разделителя: обычная лишняя строка отвергается, специально сформированная строка может имитировать выход. Только изолированный B и одноразовый однострочный тестовый код.
-- **Бинарное не равно пустому.** Формат вообще не позволяет восстановить bytes для `Arbitrary` или `Future`. Некорректный UTF-8 в кодировке, которая объявляет себя текстом, может завалить программу: watcher не принимает частичный вывод при ненулевом коде.
-- CSV не содержит txid, высоту блока или число подтверждений; отдельный `list-tx --json` возвращает txid/высоту без привязки к конкретной строке-выходу. Нельзя сшивать эти два вывода по позиции. Один tx может иметь несколько строк. Отметка `CONFIRMED` в watcher означает, что **кошелёк B дал строке mined date**; это не независимая проверка каноничности.
+- This is **not RFC 4180**. Treat exactly the first ten commas as separators; keep every remaining comma, quote and space as part of the memo. Multi-line text has no safe delimiter: an ordinary extra line is rejected, but a crafted line could imitate an output. Use only an isolated wallet B and a single-line, one-time test code.
+- **Binary is not the same as empty.** The format cannot recover the bytes of an `Arbitrary` or `Future` memo at all. Invalid UTF-8 in a memo that declares itself text can crash the program: the watcher never accepts partial output from a non-zero exit.
+- The CSV holds no txid, block height or confirmation count. A separate `list-tx --json` returns txid and height without tying them to a specific output row, so the two outputs must never be joined by position. One transaction can produce several rows. The watcher's `CONFIRMED` means that **wallet B gave the row a mined date**; it is not an independent check of canonicality.
 
-## 3. Сверка с v1 и исправление
+## 3. Comparison with v1 and the fix
 
-В v1 совпали заголовок, порядок столбцов, десять запятых плюс хвост, конвертация в zatoshi через `BigInt`, `get-info / sync / enhance / list-tx --mode csv` и фильтр `RECEIVE`. Проблема v1: в режиме `--allow-amount-only` пустой хвост мог стать `memoText: ""` с `memoEncoding: "WALLET_TEXT"` и mined-строка выглядела как прочитанное подтверждённое memo. CSV так различить случаи не умеет.
+v1 matched on the header, the column order, ten commas plus a tail, conversion to zatoshi with `BigInt`, the `get-info / sync / enhance / list-tx --mode csv` sequence and the `RECEIVE` filter. The v1 problem: in `--allow-amount-only` mode an empty tail could become `memoText: ""` with `memoEncoding: "WALLET_TEXT"`, so a mined row looked like a confirmed memo that had been read. The CSV cannot tell those cases apart.
 
-**Исправление в v2.1** включено в [local-watcher.mjs](../scripts/local-watcher.mjs). Исходная сумма и код сохраняются в отдельном объекте `expected` для `promote-live`. Пустой хвост теперь не записывает поля memo, выставляет `CSV_MEMO_UNAVAILABLE` и статус `NEEDS_RECHECK` при наличии даты, либо `PENDING` без даты. Режим only-by-amount остаётся выключен по умолчанию; включать его только для единичного явно изолированного расследования. Memo-only и amount-only могут быть чужим выходом, а `matchCount` — число строк, не число транзакций. Отчёты без фактических данных никогда не маркировать `RECORDED_TESTNET`.
+**The v2.1 fix** is in [local-watcher.mjs](../scripts/local-watcher.mjs). The original amount and code are kept in a separate `expected` object for `promote-live`. An empty tail no longer writes memo fields: it sets `CSV_MEMO_UNAVAILABLE` and the status `NEEDS_RECHECK` when a date is present, or `PENDING` without one. Amount-only matching stays off by default; turn it on only for a single, explicitly isolated investigation. A memo-only or amount-only candidate may be someone else's output, and `matchCount` counts rows, not transactions. Reports without real data are never labelled `RECORDED_TESTNET`.
 
-Прогон парсера и mock CLI: `node --test scripts/local-watcher.test.mjs` из корня проекта. Это регрессия синтетических строк и последовательности команд, не доказательство работы реального подписания, доставки или нод на Windows.
+Parser and mock-CLI run: `npm run test:watcher` (or `node --test scripts/local-watcher.test.mjs`) from the project root. These are regression tests over synthetic rows and command order. They do not prove real signing, delivery or node behaviour on any operating system.
