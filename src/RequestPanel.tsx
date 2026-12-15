@@ -131,12 +131,14 @@ export function RequestPanel(props: Props) {
                 onChange={(event) => update({ memo: event.target.value })}
               />
             </div>
-            <small className="mono byte-count" aria-live="polite">
-              {memoBytes(draft.memo)} / 512 bytes · UTF-8
-            </small>
-            <button className="link-btn" type="button" onClick={() => update({ memo: newToken() })}>
-              Generate code <Icon name="arrow" size={12} />
-            </button>
+            <div className="memo-meta">
+              <small className="mono byte-count" aria-live="polite">
+                {memoBytes(draft.memo)} / 512 bytes · UTF-8
+              </small>
+              <button className="link-btn" type="button" onClick={() => update({ memo: newToken() })}>
+                Generate code <Icon name="arrow" size={12} />
+              </button>
+            </div>
           </div>
         </div>
         {mode === 'live' && evidence && !isFixture && (

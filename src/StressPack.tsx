@@ -43,7 +43,9 @@ export function StressPack({ use }: { use: (memo: string) => void }) {
                 <strong>{c.title}</strong>
                 <span className="micro">{bytes(c.memo)} BYTES</span>
               </div>
-              <code className="stress-memo">{visible(c.memo)}</code>
+              <code className="stress-memo">
+                <span>{visible(c.memo)}</span>
+              </code>
               <p>{c.checks}</p>
               <button
                 type="button"
