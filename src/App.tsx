@@ -240,6 +240,9 @@ export function App() {
           </div>
         </div>
       </header>
+      <div className="ribbon">
+        Runs entirely in your browser. No server, no tracking, and it never asks for keys.
+      </div>
       <main className="shell">
         {warning && (
           <div className="warning" role="alert">
@@ -262,59 +265,77 @@ export function App() {
         <div hidden={page !== 'Workbench'}>
           <div className="page-head">
             <section className="intro" aria-labelledby="title">
-              <div className="eyebrow">
-                <span /> ZCASH / WALLET QA
-              </div>
               <h1 id="title">Did the memo arrive?</h1>
-              <p>Compare a shielded request with wallet B’s receipt, then share a redacted report.</p>
             </section>
-            <div className="scenario-wrap">
-              <nav className="scenario" aria-label="Quick scenarios">
-                <span className="micro scenario-label">SCENARIO</span>
-                {recording && (
-                  <button className="choice" aria-pressed={!!replay} onClick={() => demo('recorded')}>
-                    Recorded Testnet
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="choice"
-                  aria-pressed={mode === 'pass'}
-                  onClick={() => demo('pass')}
-                >
-                  <Icon name="check" />
-                  Demo Pass
-                </button>
-                <button
-                  type="button"
-                  className="choice mismatch-choice"
-                  aria-pressed={mode === 'mismatch'}
-                  onClick={() => demo('mismatch')}
-                >
-                  <Icon name="minus" />
-                  Simulated Mismatch <span className="choice-note">(Memo Corrupted)</span>
-                </button>
-                <button
-                  type="button"
-                  className="choice"
-                  aria-pressed={mode === 'live'}
-                  onClick={() => demo('live')}
-                >
-                  <Icon name="plus" />
-                  New Live Test
-                </button>
-              </nav>
-              <span className="scenario-note">
-                {replay
-                  ? 'RECORDED_TESTNET · redacted replay'
-                  : mode === 'pass'
-                    ? 'Simulated Placeholder · no transfer'
-                    : mode === 'mismatch'
-                      ? 'Simulated · one altered character'
-                      : 'Use only your own funded Testnet wallets'}
-              </span>
+            <div className="hero-aside">
+              <p className="tagline">
+                Compare a shielded request with wallet B’s receipt, then share a redacted report.
+              </p>
+              <button type="button" className="link-btn" onClick={() => setPage('ZIP-321 Inspector')}>
+                Inspect a payment URI <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="link-btn" onClick={() => setPage('Stress Pack')}>
+                Browse memos that break wallets <span aria-hidden="true">›</span>
+              </button>
             </div>
           </div>
+          <nav className="scenario" aria-label="Quick scenarios">
+            {recording && (
+              <button className="choice" aria-pressed={!!replay} onClick={() => demo('recorded')}>
+                <span className="tile-icon" aria-hidden="true">
+                  <Icon name="shield" size={22} />
+                </span>
+                <span className="tile-label">Recorded Testnet</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="choice"
+              aria-pressed={mode === 'pass'}
+              onClick={() => demo('pass')}
+            >
+              <span className="tile-icon" aria-hidden="true">
+                <Icon name="check" size={22} />
+              </span>
+              <span className="tile-label">Demo Pass</span>
+            </button>
+            <button
+              type="button"
+              className="choice mismatch-choice"
+              aria-pressed={mode === 'mismatch'}
+              onClick={() => demo('mismatch')}
+            >
+              <span className="tile-icon" aria-hidden="true">
+                <Icon name="minus" size={22} />
+              </span>
+              <span className="tile-label">
+                Simulated Mismatch <span className="choice-note">(Memo Corrupted)</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="choice"
+              aria-pressed={mode === 'live'}
+              onClick={() => demo('live')}
+            >
+              <span className="tile-icon" aria-hidden="true">
+                <Icon name="plus" size={22} />
+              </span>
+              <span className="tile-label">New Live Test</span>
+            </button>
+          </nav>
+          <h2 className="section-title">
+            The workbench.{' '}
+            <span>
+              {replay
+                ? 'RECORDED_TESTNET · redacted replay'
+                : mode === 'pass'
+                  ? 'Simulated Placeholder · no transfer'
+                  : mode === 'mismatch'
+                    ? 'Simulated · one altered character'
+                    : 'Use only your own funded Testnet wallets'}
+            </span>
+          </h2>
           <nav className="jump" aria-label="Comparison steps">
             {['Request', 'Observation', 'Verdict'].map((label, index) => (
               <button
