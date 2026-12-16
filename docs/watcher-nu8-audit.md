@@ -9,7 +9,7 @@ Below, `D` is the binary, `A` and `B` are separate wallet directories, and `S` i
 | Action | Command | What is established |
 |---|---|---|
 | Create A | `"$D" wallet -w "$A" init -n test --name MRL-A -i "$A/identity.txt" -s "$S"` | Pass `-n test` explicitly. Same for B, with its own identity. [Arguments](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L21-L53) · [prompt and file](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/init.rs#L93-L152). |
-| Orchard-only address | `"$D" wallet -w "$B" generate-address --pool orchard` | Copy only the `Address:` line. The chosen pool is required and the other two are excluded; the `utest1` prefix alone does not guarantee this. [Implementation](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/gen_addr.rs#L32-L112). |
+| Orchard-only Testnet Unified Address | `"$D" wallet -w "$B" generate-address --pool orchard` | The command selects the Orchard receiver for the request. Check the complete address in wallet B. The prefix alone cannot establish the receiver set. [Implementation](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/gen_addr.rs#L32-L112). |
 | Preferred transfer via URI | `"$D" wallet -w "$A" pay -i "$A/identity.txt" --payment-uri "$URI" -s "$S"` | The CLI parses ZIP-321 and asks for confirmation. Type `y` only after checking B, the amount and the fee. Do not use `--disable-confirmation`. [pay](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/pay.rs#L19-L85) · [confirmation](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs#L245-L252). |
 | Transfer with an explicit memo (an alternative, not a step after `pay`) | `"$D" wallet -w "$A" send -i "$A/identity.txt" --address "$B_UA" --value 100000 --memo "$MEMO" -s "$S"` | `--value` is in zatoshi and `--memo` is plain UTF-8 text, not Base64URL. This command has **no confirmation prompt**, which is why the runbook uses `pay`. [Flags and source](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/send.rs). |
 | Scan B | `"$D" wallet -w "$B" sync -s "$S"` | Scans compact blocks. This does not retrieve memo text. [sync](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/sync.rs). |
@@ -17,6 +17,8 @@ Below, `D` is the binary, `A` and `B` are separate wallet directories, and `S` i
 | Read B | `"$D" wallet -w "$B" list-tx --mode csv` | Reads the local database, without `-s`. For a manual look: `"$D" wallet -w "$B" list-tx`. [list_tx](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs). |
 
 `get-info -s "$S"` shows `server_uri`, `chain_name` and `chain_tip_height`, **but not the branch ID**. Use `check-nu8.mjs` to check the branch. The package does not claim that a rising server height proves the payment confirmed or that B has scanned it.
+
+**Receiver and receipt.** On Testnet NU8 (`42e13092`), new payments to an Orchard receiver use the [Ironwood shielded pool](https://github.com/zcash/zips/blob/main/zips/zip-0318.md). The [SQLite watcher](../scripts/LOCAL-WATCHER.md#structured-wallet-b-receipt) reads the actual output pool and index from wallet B. CSV rows lack that binding. The [later live run](../README.md#live-verification-and-compatibility-matrix) used SQLite and lightwalletd. Its `SERVER_REPORTED` inclusion remains `NEEDS_RECHECK` without validating-node evidence.
 
 ## 2. CSV byte contract
 
