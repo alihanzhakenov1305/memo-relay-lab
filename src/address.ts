@@ -40,7 +40,8 @@ function decodedReceivers(address: string): Receivers {
     throw new Zip321Error('UNKNOWN_RECEIVER_SHAPE');
   }
 }
-/** Protocol-level validation; not the one-recipient/Orchard/Testnet demo policy. */
+/** Address checks for the supported ZIP-321 subset. The bundled decoder covers only known
+ * ZIP-316 receiver types and address versions. */
 export const validZipAddress: AddressValidator = (address) => {
   const { normalized, type } = decode(address);
   if (type === 'p2sh' || type === 'p2pkh' || type === 'tex') return { normalized, isTransparent: true };
@@ -49,7 +50,7 @@ export const validZipAddress: AddressValidator = (address) => {
   const receivers = decodedReceivers(normalized);
   return { normalized, isTransparent: !receivers.sapling && !receivers.orchard };
 };
-/** Fail closed if the old decoder silently erased unknown receiver types. */
+/** Workbench policy requires the decoded Orchard receiver to reproduce the normalized address. */
 export function requireOrchardTestnet(address: string): string {
   const { normalized, type } = decode(address);
   if (type !== 'unified' || !normalized.startsWith('utest1')) throw new Zip321Error('NOT_ORCHARD_TESTNET');

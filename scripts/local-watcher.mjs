@@ -1,4 +1,4 @@
-// Node 24, shared guard in src/guard.ts, no npm dependencies. Read-only wallet commands; never signs or broadcasts.
+// Node 24, shared guard in src/guard.ts, no npm dependencies. Non-spending wallet commands. Never signs or broadcasts.
 import { addressPattern, looksPrivate, safeCode } from '../src/guard.ts';
 import { comparePayload, NU8_HEIGHT, NU8_BRANCH } from '../src/reconcile.ts';
 import { execFile } from 'node:child_process';

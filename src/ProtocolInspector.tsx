@@ -122,7 +122,7 @@ export function Inspector() {
             <>
               <div className="checks" aria-live="polite">
                 <div>
-                  <strong>ZIP-321 Protocol Validity</strong>
+                  <strong>ZIP-321 supported subset</strong>
                   <span className={result.error ? 'error' : 'address-ok'}>
                     {result.error === 'UNSUPPORTED_ASSET'
                       ? 'Unsupported'
@@ -152,7 +152,8 @@ export function Inspector() {
             </>
           )}
           <p className="field-note">
-            Format checks only. Wallet ownership, spendability and delivery remain unverified.
+            The decoder checks only the ZIP-316 receiver types and address versions it supports. Wallet
+            ownership, spendability and delivery remain unverified.
           </p>
         </div>
       </div>
