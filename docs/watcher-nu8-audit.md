@@ -16,9 +16,9 @@ Below, `D` is the binary, `A` and `B` are separate wallet directories, and `S` i
 | Retrieve memos | `"$D" wallet -w "$B" enhance -s "$S"` | Fetches the full transaction for each enhancement request, decrypts it and stores it in the database. [enhance](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/enhance.rs#L117-L136). |
 | Read B | `"$D" wallet -w "$B" list-tx --mode csv` | Reads the local database, without `-s`. For a manual look: `"$D" wallet -w "$B" list-tx`. [list_tx](https://github.com/zcash/zcash-devtool/blob/8e760fe8/src/commands/wallet/list_tx.rs). |
 
-`get-info -s "$S"` shows `server_uri`, `chain_name` and `chain_tip_height`, **but not the branch ID**. Use `check-nu8.mjs` to check the branch. The package does not claim that a rising server height proves the payment confirmed or that B has scanned it.
+`get-info -s "$S"` shows `server_uri`, `chain_name` and `chain_tip_height`. The separate `check-nu8.mjs` probe calls `GetLightdInfo` for the lightwalletd endpoint’s reported branch ID, network and tip. Without a supplied node proof, the offline SQLite watcher infers the NU8 label (`42e13092`) from wallet heights and the Testnet activation schedule. Neither a branch label nor a rising tip establishes inclusion or wallet sync.
 
-**Receiver and receipt.** On Testnet NU8 (`42e13092`), new payments to an Orchard receiver use the [Ironwood shielded pool](https://github.com/zcash/zips/blob/main/zips/zip-0318.md). The [SQLite watcher](../scripts/LOCAL-WATCHER.md#structured-wallet-b-receipt) reads the actual output pool and index from wallet B. CSV rows lack that binding. The [later live run](../README.md#live-verification-and-compatibility-matrix) used SQLite and lightwalletd. Its `SERVER_REPORTED` inclusion remains `NEEDS_RECHECK` without validating-node evidence.
+**Receiver and receipt.** The Orchard receiver encoding alone cannot identify the output pool. [ZIP-229](https://zips.z.cash/zip-0229) explains the routing of ordinary transfers between independent wallets. In the [later A-to-B run](../README.md#live-verification-and-compatibility-matrix), the [SQLite watcher](../scripts/LOCAL-WATCHER.md#structured-wallet-b-receipt) read an Ironwood output and its index from wallet B. CSV rows lack that binding. The run remains `NEEDS_RECHECK` because inclusion was `SERVER_REPORTED`.
 
 ## 2. CSV byte contract
 

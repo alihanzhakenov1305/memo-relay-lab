@@ -105,13 +105,13 @@ export function VerdictPanel({
               <dd>Compare the amount and memo. Raw ZIP-302 bytes and display text are checked separately.</dd>
               <dt>Binding</dt>
               <dd>
-                BOUND links a txid to one incoming wallet output by pool and index. The lab cannot
-                cryptographically verify the wallet record.
+                BOUND links a txid to one incoming wallet output by pool and index in the supplied record.
               </dd>
               <dt>Inclusion</dt>
               <dd>
-                <code>SERVER_REPORTED</code> from lightwalletd means <code>NEEDS_RECHECK</code>.
-                <code>CONFIRMED</code> requires validating-node evidence.
+                <code>SERVER_REPORTED</code> from lightwalletd means <code>NEEDS_RECHECK</code>.{' '}
+                <code>CONFIRMED</code> means the file supplies internally consistent <code>VALIDATING_NODE</code>{' '}
+                metadata. The offline browser cannot authenticate its source or query a node.
               </dd>
             </dl>
           </details>

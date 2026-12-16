@@ -58,9 +58,9 @@ A shielded memo is the only private message channel between two Zcash users, and
 
 ### What Memo Relay Lab does
 
-1. **Request.** Build a [ZIP-321](https://zips.z.cash/zip-0321) payment request for an Orchard-only Testnet address, with an amount and a memo of up to 512 bytes of any UTF-8 text. Show it as a URI or a QR code that never leaves the page.
+1. **Request.** Build a [ZIP-321](https://zips.z.cash/zip-0321) payment request for an Orchard-only Testnet address, with an amount and a memo of up to 512 bytes of any UTF-8 text. The browser generates a shareable URI and QR code locally. Anyone who reads either can see the payment details.
 2. **Observation.** Bring back what wallet B actually shows: type it in, drop a JSON file, or use the bundled [local watcher](scripts/LOCAL-WATCHER.md), which reads `zcash-devtool` CSV hints or structured SQLite receipts.
-3. **Verdict.** Check the amount in zatoshi and compare the memo. Raw fields are compared after padding both sides to 512 bytes. Wallet text is compared with the decoded ZIP-302 display text. The verdict separates payload comparison, output binding and chain inclusion.
+3. **Verdict.** Check the amount in zatoshi and compare the memo. Raw fields are compared after padding both sides to 512 bytes. The lab compares literal wallet text, including any terminal NULs, with the expected ZIP-302 display text after removing padding. The verdict separates payload comparison, output binding and chain inclusion.
 4. **Report.** Download a redacted JSON report or copy a GitHub issue in Markdown. Addresses, the URI and QR, the full txid, amounts, memo contents, block and tip coordinates, and confirmation counts are left out by default.
 
 It also includes:
@@ -77,7 +77,7 @@ It also includes:
 
 ## 3. Zcash Integration
 
-**Receiver and pool.** The Workbench checks that the Testnet Unified Address in a ZIP-321 request contains only an Orchard receiver. On Testnet NU8 (`42e13092`), new payments to that receiver use the [Ironwood shielded pool](https://github.com/zcash/zips/blob/main/zips/zip-0318.md). The receiver identifies the destination. Wallet B’s output record identifies the actual pool. The URI alone cannot establish delivery.
+**Receiver and pool.** The Workbench checks for an Orchard-only Testnet Unified Address in the ZIP-321 request. Orchard and Ironwood share the receiver encoding. [ZIP-229](https://zips.z.cash/zip-0229) describes why ordinary transfers between independent wallets use Ironwood. In our A-to-B run, wallet B’s output record identified the Ironwood pool. The address alone cannot establish the output pool or delivery.
 
 | Zcash piece | How the lab uses it | Code |
 | --- | --- | --- |
@@ -88,7 +88,9 @@ It also includes:
 | **lightwalletd** | [`check-nu8.mjs`](scripts/check-nu8.mjs) calls the read-only `GetLightdInfo` gRPC method on public Testnet servers and checks the chain name, branch ID and height. | [`scripts/check-nu8.mjs`](scripts/check-nu8.mjs) |
 | **zcash-devtool** | The watcher runs the non-spending wallet commands `get-info → sync → enhance → list-tx --mode csv` against wallet B and parses the exact CSV byte contract of the pinned revision [8e760fe8](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). | [`scripts/local-watcher.mjs`](scripts/local-watcher.mjs) · [audit](docs/watcher-nu8-audit.md) |
 
-**Privacy by design.** The app makes no network requests at all after loading, and the browser tests fail if it ever does. A strict Content Security Policy (`default-src 'none'`) is applied in development, preview and static hosting. Nothing is stored: there are no cookies and no local or session storage, and a reload clears everything. A guard blocks spending keys, viewing keys and 12-word BIP-39 recovery phrases from being typed or pasted. Each JSON export uses a fresh random salt for its fingerprints, so two reports cannot be linked.
+**Privacy by design.** The browser processes payment data locally. Tests check for external requests and data submissions. A strict Content Security Policy (`default-src 'none'`) restricts resource loading. The app keeps the session in memory and uses no cookies, local storage or session storage. The secret guard is heuristic and can miss sensitive input. Never enter keys or recovery phrases.
+
+Each redacted JSON report uses a fresh salt for its SHA-256 fingerprints. This prevents linking separate exports by matching fingerprints. Shared metadata such as wallet builds and verdicts can still help someone correlate reports.
 
 ## 4. Installation
 
@@ -174,13 +176,17 @@ Promotion writes only a redacted `fixtures/recorded-testnet.json`, and rebuildin
 
 ### Live verification and compatibility matrix
 
-The read-only SQLite watcher matched the request against a specific incoming Ironwood output in wallet B. The table omits private payment details and exact chain coordinates.
+The read-only SQLite watcher matched one incoming output in wallet B. Without a supplied node proof, the offline watcher infers the NU8 branch label from stored heights and the Testnet activation schedule. Separately, `check-nu8.mjs` calls `GetLightdInfo` to report the lightwalletd endpoint’s view of the chain, branch and tip. Neither check independently proves transaction inclusion.
 
 | Wallet build | Provenance / source | Network / branch | Verdict | Memo encoding | Redaction |
 | --- | --- | --- | --- | --- | --- |
 | `zcash-devtool@8e760fe8` | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
 
-Open **How to read the three checks** in Step 03 to see what each result means. The amount, padded memo bytes and display text matched. `BOUND` links a txid to a specific wallet output by pool and index. It does not authenticate the imported file. Inclusion came from lightwalletd alone, so `SERVER_REPORTED` stays `NEEDS_RECHECK`. A live `CONFIRMED` result requires consistent validating-node evidence.
+Open **How to read the three checks** in Step 03. The amount, padded memo bytes and display text matched. `BOUND` links a txid to a specific wallet output by pool and index in the supplied record. Here, `SERVER_REPORTED` stays `NEEDS_RECHECK`.
+
+For an imported observation, `CONFIRMED` means the file supplies internally consistent chain metadata labeled `VALIDATING_NODE`. The offline browser cannot authenticate the wallet or node that produced the file, query a node or independently establish finality.
+
+Keep rechecks for one wallet B account in the same Workbench run. A zero-row SQLite result has no output index or account reference, so it withdraws prior confirmations for that transaction in the current run. Reimporting the old file cannot restore them. A new node check must have a later `checked_at_utc` than the withdrawn snapshot. This timestamp also comes from the file.
 
 ## 6. Testing
 
@@ -192,13 +198,13 @@ npm run verify     # everything below, in the same order as CI
 | --- | --- | --- |
 | `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
 | `npm run build` | Typecheck plus production build | Passed |
-| `npm test` | 344 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 344 passed, 0 skipped |
+| `npm test` | 354 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 354 passed, 0 skipped |
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
-| `npx playwright install chromium` then `npm run test:e2e` | 33 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 33 passed, 0 skipped |
+| `npx playwright install chromium` then `npm run test:e2e` | 34 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 34 passed, 0 skipped |
 
 [GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for every push and pull request, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
 
-Watcher tests use synthetic CSV, mock executables and portable JSON rows. One additional integration case included in the count above runs against a temporary database when the sqlite3 CLI is available. They do not prove real signing, delivery or node behaviour.
+The watcher tests use synthetic CSV, mock executables and portable JSON rows. The SQLite integration case runs under `npm test` against a temporary database. Local runs include it when the sqlite3 CLI is available. CI and the [Pages build](.github/workflows/deploy-pages.yml) require the CLI. Pages runs typechecking, unit tests and watcher tests before building the bundle. These tests do not establish real signing, delivery or node behaviour.
 
 ## 7. Project Limitations
 

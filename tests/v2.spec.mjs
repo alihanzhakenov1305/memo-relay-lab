@@ -661,6 +661,8 @@ for (const width of [1440, 320]) {
     await expect(key).toBeVisible();
     await expect(key.locator('dt')).toHaveText(['Payload', 'Binding', 'Inclusion']);
     await expect(key).toContainText('SERVER_REPORTED from lightwalletd means NEEDS_RECHECK');
+    await expect(key).toContainText('NEEDS_RECHECK. CONFIRMED means the file supplies internally consistent');
+    await expect(key).toContainText('cannot authenticate its source or query a node');
     expect(await page.locator('.verdict-chip, .verdict-details, .verdict-key dd').evaluateAll(
       (elements) => elements.every((el) => el.scrollWidth <= el.clientWidth),
     )).toBe(true);

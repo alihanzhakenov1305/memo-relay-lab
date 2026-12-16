@@ -2,7 +2,7 @@
 
 **Snapshot from December 12, 2026, 18:52 UTC / 23:52 Astana (UTC+05:00).** These checks cover public Zcash Testnet on NU8, branch `42e13092` ([Foundation notice](https://forum.zcashcommunity.com/t/nu8-update/60063), [pinned consensus code](https://github.com/zcash/librustzcash/blob/5cb957bc6fef32b598d94a0736d990c6788935c6/components/zcash_protocol/src/consensus.rs)).
 
-[Bonsai](https://zips.z.cash/zip-0274) is a post-quantum signature scheme for transparent transactions. Those transactions cannot establish shielded memo delivery. For a shielded payment, the Workbench checks the Orchard receiver in the Testnet Unified Address. On NU8, new payments to that receiver use the [Ironwood pool](https://github.com/zcash/zips/blob/main/zips/zip-0318.md). The SQLite watcher reads the output pool from wallet B.
+[Bonsai](https://zips.z.cash/zip-0274) is a post-quantum signature scheme for transparent transactions. Those transactions cannot establish shielded memo delivery. For a shielded payment, the Workbench checks the Orchard receiver in the Testnet Unified Address. For ordinary transfers between independent wallets, [ZIP-229](https://zips.z.cash/zip-0229) describes why funds go to Ironwood. The receiver encoding alone does not identify the pool. The SQLite watcher reads the output pool from wallet B.
 
 | Wallet/tool | Exact published build or checked revision | What the evidence establishes | Decision for this test |
 |---|---|---|---|

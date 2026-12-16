@@ -156,8 +156,8 @@ export function Inspector() {
             </>
           )}
           <p className="field-note">
-            The decoder checks only supported ZIP-316 receiver types and address versions. On Testnet NU8,
-            new payments to an Orchard receiver use the Ironwood shielded pool. A URI alone cannot prove delivery.
+            The decoder checks only supported ZIP-316 receiver types and address versions. Orchard and
+            Ironwood share the same receiver encoding. A URI alone cannot establish the output pool or delivery.
           </p>
         </div>
       </div>
