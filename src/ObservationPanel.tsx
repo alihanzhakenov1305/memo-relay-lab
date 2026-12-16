@@ -204,6 +204,9 @@ export function ObservationPanel(props: Props) {
                 </dd>
               </div>
             </dl>
+            {observation.output && (
+              <div className="payload-note">Reported output pool: {observation.output.pool}</div>
+            )}
             {observation.source === 'CSV_HINT' &&
               observation.reason &&
               Object.hasOwn(WATCHER_NOTES, observation.reason) && (

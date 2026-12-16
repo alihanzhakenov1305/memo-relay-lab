@@ -966,10 +966,46 @@ p.error {
   background: var(--warn-bg);
 }
 .verdict-details {
+  container-type: inline-size;
   font-size: 13px;
   line-height: 1.55;
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+.verdict-axes > span {
+  white-space: nowrap;
+}
+@container (max-width: 310px) {
+  .verdict-axes > span:last-child {
+    display: block;
+  }
+  .verdict-axes [aria-hidden] {
+    display: none;
+  }
+}
+.verdict-key {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.verdict-key summary {
+  font-size: inherit;
+}
+.verdict-key dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 10px 0 0;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--well);
+}
+.verdict-key dt {
+  font-weight: 600;
+}
+.verdict-key dd {
+  margin: 0;
+  text-wrap: pretty;
 }
 .status-card p {
   font-size: 15px;
@@ -1607,6 +1643,19 @@ footer span:first-child {
   }
 }
 @media (max-width: 420px) {
+  .verdict-chip.needs_recheck {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .verdict-key dl,
+  .recipient dl {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+  }
+  .verdict-key dd + dt,
+  .recipient dd + dt {
+    margin-top: 8px;
+  }
   .tabs {
     gap: 0;
   }

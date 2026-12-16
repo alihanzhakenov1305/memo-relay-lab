@@ -592,6 +592,16 @@ for (const width of [1440, 320]) {
       chain: { ...input.chain, proof_source: 'LIGHTWALLETD_ONLY' },
     });
     await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+    await expect(page.locator('.observation-data')).toContainText('Reported output pool: IRONWOOD');
+    await expect(page.locator('.verdict-axes')).toContainText('PAYLOAD_MATCH · BOUND · SERVER_REPORTED');
+    await page.getByText('How to read the three checks').click();
+    const key = page.locator('.verdict-key dl');
+    await expect(key).toBeVisible();
+    await expect(key.locator('dt')).toHaveText(['Payload', 'Binding', 'Inclusion']);
+    await expect(key).toContainText('SERVER_REPORTED from lightwalletd means NEEDS_RECHECK');
+    expect(await page.locator('.verdict-chip, .verdict-details, .verdict-key dd').evaluateAll(
+      (elements) => elements.every((el) => el.scrollWidth <= el.clientWidth),
+    )).toBe(true);
     const lines = await page.locator('.metadata dd').evaluateAll((els) =>
       els.map((el) => {
         const r = document.createRange();

@@ -85,12 +85,36 @@ export function VerdictPanel({
             <p>{diagnostic ?? headline(verdict)}</p>
             {(observation || replay) && (
               <div className="verdict-details">
-                <div>{[verdict.payload, verdict.binding, verdict.inclusion].join(' · ')}</div>
+                <div className="verdict-axes">
+                  <span>{verdict.payload}</span>
+                  <span> · {verdict.binding}</span>
+                  <span>
+                    <span aria-hidden="true"> · </span>
+                    {verdict.inclusion}
+                  </span>
+                </div>
                 {verdict.rawBytes !== 'NOT_COMPARED' && <div>{verdict.rawBytes}</div>}
                 {verdict.displayText !== 'NOT_COMPARED' && <div>{verdict.displayText}</div>}
               </div>
             )}
           </div>
+          <details className="verdict-key">
+            <summary>How to read the three checks</summary>
+            <dl>
+              <dt>Payload</dt>
+              <dd>Compare the amount and memo. Raw ZIP-302 bytes and display text are checked separately.</dd>
+              <dt>Binding</dt>
+              <dd>
+                BOUND links a txid to one incoming wallet output by pool and index. The lab cannot
+                cryptographically verify the wallet record.
+              </dd>
+              <dt>Inclusion</dt>
+              <dd>
+                <code>SERVER_REPORTED</code> from lightwalletd means <code>NEEDS_RECHECK</code>.
+                <code>CONFIRMED</code> requires validating-node evidence.
+              </dd>
+            </dl>
+          </details>
           {replay ? (
             <div className="cmp">
               <div className="cmp-field">
