@@ -47,6 +47,7 @@ export function App() {
   });
   const [senderBuild, setSenderBuild] = useState('');
   const [obsError, setObsError] = useState('');
+  const [importState, setImportState] = useState<'idle' | 'reading' | 'rejected' | 'confirmed'>('idle');
   const [imported, setImported] = useState('');
   const [revision, setRevision] = useState(0);
   const [session, setSession] = useState(0);
@@ -78,6 +79,7 @@ export function App() {
     obsEpoch.current++;
     setRevision((v) => v + 1);
     history.current.clear();
+    setImportState('idle');
     setObs(EMPTY_STATE);
     setImported('');
     setObsError('');
@@ -114,11 +116,13 @@ export function App() {
   }
   function observe(value: Observation, manualCounts: ManualCounts | null = null) {
     setRevision((v) => v + 1);
+    setImportState('idle');
     setObs({ current: value, manualCounts, verdict: reconcile(evidence, value, history.current) });
   }
   async function importObservation(file?: File) {
     if (!file) return;
     const stamp = ++obsEpoch.current;
+    setImportState('reading');
     setWarning('');
     setImported('');
     setObsError('');
@@ -131,7 +135,10 @@ export function App() {
       } catch {
         throw new Error('Use a UTF-8 JSON file.');
       }
-      const value = parseObservation(guardJson(raw));
+      const input = guardJson(raw);
+      if (input && typeof input === 'object' && 'source' in input && input.source === 'RECORDED_TESTNET')
+        throw new Error('Invalid observation: RECORDED_TESTNET is reserved for the built-in replay loader.');
+      const value = parseObservation(input);
       if (stamp !== obsEpoch.current) return;
       if (mode === 'live' && isFixture && value.source !== 'SIMULATED')
         throw new Error('The public fixture is for simulation only.');
@@ -142,16 +149,18 @@ export function App() {
       observe(value);
       setImported('Observation JSON imported locally.');
     } catch (error) {
-      if (stamp === obsEpoch.current)
-        setObsError(
-          error instanceof DOMException
-            ? 'Could not read this file. Choose a local JSON file.'
-            : summary(error),
-        );
+      if (stamp !== obsEpoch.current) return;
+      setImportState('rejected');
+      setObsError(
+        error instanceof DOMException
+          ? 'Could not read this file. Choose a local JSON file.'
+          : summary(error),
+      );
     }
   }
   function applyManual(manual: Manual, emptyMemo: boolean) {
     obsEpoch.current++;
+    if (importState === 'reading') setImportState('rejected');
     setObsError('');
     setImported('');
     try {
@@ -193,6 +202,23 @@ export function App() {
       replay={replay}
       memo={draft.memo}
       revision={revision}
+      exportBlocked={importState === 'reading' || importState === 'rejected'}
+      importNotice={
+        observation &&
+        (importState === 'rejected' || importState === 'confirmed') && (
+          <div className="warning" role="status">
+            The latest import was rejected. The displayed result is from the{' '}
+            {obs.manualCounts ? 'previous manual entry' : obs.verdict ? 'previous file' : 'simulated demo'}.
+            {importState === 'rejected' ? (
+              <button type="button" className="link-btn" onClick={() => setImportState('confirmed')}>
+                Allow export of previous result
+              </button>
+            ) : (
+              ' Export of the previous result is enabled.'
+            )}
+          </div>
+        )
+      }
       record={(row) => setRows((old) => [...old, row])}
     />
   );
@@ -431,6 +457,8 @@ export function App() {
                 importFile={(file) => void importObservation(file)}
                 rejectDrop={() => {
                   obsEpoch.current++;
+                  setImported('');
+                  setImportState('rejected');
                   setObsError('Drop one JSON file at a time.');
                 }}
                 applyManual={applyManual}

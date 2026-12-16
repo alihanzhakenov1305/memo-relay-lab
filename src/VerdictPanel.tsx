@@ -15,6 +15,8 @@ type Props = {
   memo: string;
   /** Remounts the report so fingerprints are rebuilt whenever the comparison changes. */
   revision: number;
+  exportBlocked: boolean;
+  importNotice: ReactNode;
   record: (row: MatrixRow) => void;
 };
 
@@ -43,7 +45,17 @@ function Pair({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function VerdictPanel({ verdict, evidence, observation, replay, memo, revision, record }: Props) {
+export function VerdictPanel({
+  verdict,
+  evidence,
+  observation,
+  replay,
+  memo,
+  revision,
+  exportBlocked,
+  importNotice,
+  record,
+}: Props) {
   const amount = evidence ? formatAmount(evidence.amountZatoshi) : null;
   const seenAmount =
     observation?.amountZatoshi != null ? formatAmount(BigInt(observation.amountZatoshi)) : null;
@@ -60,6 +72,7 @@ export function VerdictPanel({ verdict, evidence, observation, replay, memo, rev
       </div>
       <div className="verdict-body">
         <div className="comparison">
+          {importNotice}
           <div className={'status-card ' + tone}>
             <div className={'verdict-chip ' + tone} data-testid="verdict" aria-live="polite">
               <span className="status-icon" aria-hidden="true">
@@ -136,6 +149,7 @@ export function VerdictPanel({ verdict, evidence, observation, replay, memo, rev
         </div>
         <Report
           key={revision}
+          exportBlocked={exportBlocked}
           request={evidence}
           observation={observation}
           verdict={verdict}

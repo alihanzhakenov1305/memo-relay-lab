@@ -23,10 +23,11 @@ type Props = {
   observation: Observation | null;
   verdict: Verdict;
   replay: RedactedReport | null;
+  exportBlocked: boolean;
   record: (row: MatrixRow) => void;
 };
 
-export function Report({ request, observation, verdict, replay, record }: Props) {
+export function Report({ request, observation, verdict, replay, exportBlocked, record }: Props) {
   const [report, setReport] = useState<RedactedReport | null>(null);
   const [format, setFormat] = useState<'JSON' | 'Markdown'>('JSON');
   const [notice, setNotice] = useState('');
@@ -71,7 +72,7 @@ export function Report({ request, observation, verdict, replay, record }: Props)
       </div>
       <button
         className="button primary"
-        disabled={!report}
+        disabled={exportBlocked || !report}
         onClick={() => {
           downloadText('memo-relay-redacted.json', json);
           setReport(null);
@@ -82,7 +83,7 @@ export function Report({ request, observation, verdict, replay, record }: Props)
         <Icon name="download" />
         Download Redacted Report (JSON)
       </button>
-      <button className="button" disabled={!report} onClick={() => void copy()}>
+      <button className="button" disabled={exportBlocked || !report} onClick={() => void copy()}>
         <Icon name="copy" />
         Copy GitHub Issue (Markdown)
       </button>
@@ -93,7 +94,9 @@ export function Report({ request, observation, verdict, replay, record }: Props)
       )}
       <details className="fold">
         <summary>Preview Redacted Output</summary>
-        {report ? (
+        {exportBlocked ? (
+          <p className="field-note">Report preview is paused until export is enabled.</p>
+        ) : report ? (
           <>
             <div className="actions">
               {(['JSON', 'Markdown'] as const).map((f) => (
@@ -111,7 +114,7 @@ export function Report({ request, observation, verdict, replay, record }: Props)
       <button
         type="button"
         className="link-btn record"
-        disabled={!report?.observation || logged}
+        disabled={exportBlocked || !report?.observation || logged}
         onClick={() => {
           if (report?.observation) {
             record(matrixRow(report));

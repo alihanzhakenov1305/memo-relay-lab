@@ -392,7 +392,7 @@ test('the stress pack exports address-free vectors and loads a case into a live 
   await fits(page);
 });
 
-test('same-height reorg and duplicate pending retain their reasons in offline reports', async ({ page }) => {
+async function prepareLiveObservation(page) {
   await button(page, 'New Live Test').click();
   await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
   await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
@@ -419,6 +419,60 @@ test('same-height reorg and duplicate pending retain their reasons in offline re
       is_change: false,
     },
   };
+  return input;
+}
+
+test('Live rejects user-supplied recorded replay provenance', async ({ page }) => {
+  const input = await prepareLiveObservation(page);
+  await drop(page, { ...input, source: 'RECORDED_TESTNET' });
+  await expect(page.getByRole('alert')).toContainText(
+    'RECORDED_TESTNET is reserved for the built-in replay loader',
+  );
+  await expect(page.getByTestId('verdict')).toHaveText('PENDING');
+  await expect(page.locator('.observation-data')).toHaveCount(0);
+  await expect(button(page, 'Download Redacted Report')).toBeDisabled();
+});
+
+test('a rejected import locks the previous match until confirmation or a valid replacement', async ({
+  page,
+}) => {
+  const input = await prepareLiveObservation(page);
+  await drop(page, input);
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  const actions = ['Download Redacted Report', 'Copy GitHub Issue', 'Record Run to Matrix'];
+  for (const name of actions) await expect(button(page, name)).toBeEnabled();
+  await page.getByText('Preview Redacted Output', { exact: true }).click();
+  await expect(page.locator('.report pre')).toContainText('PAYLOAD_MATCH');
+  await page.locator('#observation-file').setInputFiles({
+    name: 'broken.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{'),
+  });
+  const banner = page.locator('.comparison .warning');
+  await expect(banner).toContainText(
+    'The latest import was rejected. The displayed result is from the previous file.',
+  );
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await expect(page.locator('.report pre')).toHaveCount(0);
+  for (const name of actions) await expect(button(page, name)).toBeDisabled();
+  await button(page, 'Allow export of previous result').click();
+  await expect(banner).toContainText('Export of the previous result is enabled');
+  for (const name of actions) await expect(button(page, name)).toBeEnabled();
+  expect(JSON.parse(await download(page, actions[0])).verdict.status).toBe('MATCH');
+  await drop(page, { ...input, source: 'RECORDED_TESTNET' });
+  await expect(page.getByRole('alert')).toContainText('RECORDED_TESTNET');
+  await expect(button(page, 'Allow export of previous result')).toBeVisible();
+  for (const name of actions) await expect(button(page, name)).toBeDisabled();
+  await drop(page, { ...input, txid: '12'.repeat(32), memo: display('CHANGED') });
+  await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
+  await expect(banner).toHaveCount(0);
+  for (const name of actions) await expect(button(page, name)).toBeEnabled();
+  expect(JSON.parse(await download(page, actions[0])).verdict.status).toBe('MISMATCH');
+});
+
+test('same-height reorg and duplicate pending retain their reasons in offline reports', async ({ page }) => {
+  const input = await prepareLiveObservation(page);
+  const { chain } = input;
   await drop(page, { ...input, source: 'RECORDED_TESTNET' });
   await expect(page.getByRole('alert')).toContainText('Invalid observation');
   await drop(page, input);
