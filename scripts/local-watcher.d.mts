@@ -1,3 +1,4 @@
+import type { Observation, Verdict } from '../src/reconcile';
 export interface WalletRow {
   action: 'RECEIVE' | 'SEND';
   mined: boolean;
@@ -16,18 +17,10 @@ export interface WatchOptions extends Criteria {
   server: string;
   out?: string;
 }
-export interface WatchObservation {
-  schemaVersion: 1;
-  source: 'LOCAL_WATCHER';
-  network: 'TESTNET';
-  walletBuild: string;
-  status: 'CONFIRMED' | 'PENDING' | 'NEEDS_RECHECK';
-  amountZatoshi?: string;
-  memoText?: string;
-  memoEncoding?: 'WALLET_TEXT';
-  matchCount?: number;
-  reason: string;
-}
+export type WatchObservation = Observation & Pick<Verdict, 'payload' | 'binding' | 'inclusion'> & {
+  source: 'CSV_HINT';
+  status: 'PENDING' | 'NEEDS_RECHECK';
+};
 export function parseWalletCsv(csv: string): WalletRow[];
 export function observeRows(rows: WalletRow[], options: Criteria): WatchObservation;
 export function collectObservation(options: WatchOptions, run?: (binary: string, args: string[]) => Promise<string>): Promise<WatchObservation>;

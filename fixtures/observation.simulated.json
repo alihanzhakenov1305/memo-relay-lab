@@ -1,12 +1,11 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "source": "SIMULATED",
   "network": "TESTNET",
   "walletBuild": "fixture 1.0.0",
-  "status": "CONFIRMED",
+  "txid": null,
+  "output": null,
   "amountZatoshi": "100000",
-  "memoText": "MRL-20261212-A-X",
-  "memoEncoding": "WALLET_TEXT",
-  "blockHeight": 4737005,
-  "confirmations": 2
+  "memo": { "encoding": "WALLET_TEXT", "text": "MRL-20261212-A-X" },
+  "chain": null
 }

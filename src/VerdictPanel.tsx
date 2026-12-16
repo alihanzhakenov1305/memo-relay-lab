@@ -19,8 +19,12 @@ type Props = {
 };
 
 /** One sentence under the status, so the verdict reads without the field list. */
-function headline({ status, amountDiff, memoDiff }: Verdict) {
-  if (status === 'MATCH') return 'Amount and memo bytes are identical.';
+function headline({ status, amountDiff, memoDiff, rawBytes, binding }: Verdict) {
+  if (binding === 'AMBIGUOUS') return 'Several outputs could belong to this request.';
+  if (status === 'MATCH')
+    return rawBytes === 'RAW_BYTES_MATCH'
+      ? 'Amount and padded memo bytes match.'
+      : 'Amount and memo display text match.';
   if (status === 'DUPLICATE') return 'This observation was already applied.';
   if (status === 'NEEDS_RECHECK') return 'Check wallet B again before relying on this result.';
   if (status === 'PENDING') return 'Waiting for a confirmed observation from wallet B.';
@@ -42,7 +46,7 @@ function Pair({ label, children }: { label: string; children: ReactNode }) {
 export function VerdictPanel({ verdict, evidence, observation, replay, memo, revision, record }: Props) {
   const amount = evidence ? formatAmount(evidence.amountZatoshi) : null;
   const seenAmount =
-    observation?.amountZatoshi !== undefined ? formatAmount(BigInt(observation.amountZatoshi)) : null;
+    observation?.amountZatoshi != null ? formatAmount(BigInt(observation.amountZatoshi)) : null;
   const source = replay?.observation?.source ?? observation?.source;
   const tone = verdict.status.toLowerCase();
   return (
@@ -64,6 +68,13 @@ export function VerdictPanel({ verdict, evidence, observation, replay, memo, rev
               {verdict.status}
             </div>
             <p>{headline(verdict)}</p>
+            {(observation || replay) && (
+              <p>
+                {[verdict.payload, verdict.binding, verdict.inclusion, verdict.rawBytes, verdict.displayText]
+                  .filter((value) => value !== 'NOT_COMPARED')
+                  .join(' · ')}
+              </p>
+            )}
           </div>
           {replay ? (
             <div className="cmp">
@@ -109,9 +120,9 @@ export function VerdictPanel({ verdict, evidence, observation, replay, memo, rev
               Strikethrough = removed · Highlight = added · ␠ space · ↵ newline · ⇥ tab
             </p>
           )}
-          {verdict.codes.length > 0 && (
+          {(verdict.codes.length > 0 || verdict.notices.length > 0) && (
             <ul className="codes">
-              {verdict.codes.map((code) => (
+              {[...verdict.codes, ...verdict.notices].map((code) => (
                 <li key={code}>
                   <code>{code}</code>
                   {DETAIL[code] ? <span>{DETAIL[code]}</span> : null}

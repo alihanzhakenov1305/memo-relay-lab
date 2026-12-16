@@ -1,11 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Icon } from './Icon';
 import { Handoff } from './Handoff';
-import { EMPTY_MANUAL, SOURCE, WATCHER_NOTES, type Manual } from './lab';
-import type { Observation, RequestEvidence } from './reconcile';
+import { EMPTY_MANUAL, SOURCE, WATCHER_NOTES, type Manual, type ManualCounts } from './lab';
+import type { Observation, RequestEvidence, Verdict } from './reconcile';
 
 type Props = {
   observation: Observation | null;
+  inclusion: Verdict['inclusion'];
+  manualCounts: ManualCounts | null;
   evidence: RequestEvidence | null;
   memo: string;
   imported: string;
@@ -185,18 +187,24 @@ export function ObservationPanel(props: Props) {
               </div>
               <div>
                 <dt>Block height</dt>
-                <dd>{observation.blockHeight?.toLocaleString('en-US') ?? 'Not supplied'}</dd>
+                <dd>
+                  {(observation.chain?.block_height ?? props.manualCounts?.height)?.toLocaleString('en-US') ??
+                    'Not supplied'}
+                </dd>
               </div>
               <div>
-                <dt>Wallet status</dt>
-                <dd>{observation.status}</dd>
+                <dt>Inclusion</dt>
+                <dd>{props.inclusion}</dd>
               </div>
               <div>
                 <dt>Confirmations</dt>
-                <dd>{observation.confirmations?.toString() ?? 'Not supplied'}</dd>
+                <dd>
+                  {(observation.chain?.confirmations ?? props.manualCounts?.confirmations)?.toString() ??
+                    'Not supplied'}
+                </dd>
               </div>
             </dl>
-            {observation.source === 'LOCAL_WATCHER' &&
+            {observation.source === 'CSV_HINT' &&
               observation.reason &&
               Object.hasOwn(WATCHER_NOTES, observation.reason) && (
                 <div role="status" className="payload-note">
@@ -205,9 +213,9 @@ export function ObservationPanel(props: Props) {
               )}
             <div className="payload-note">
               Memo evidence:{' '}
-              {observation.memoEncoding === 'RAW_BYTES'
+              {observation.memo?.encoding === 'ZIP302_FIELD'
                 ? 'raw bytes'
-                : observation.memoEncoding === 'WALLET_TEXT'
+                : observation.memo?.encoding === 'WALLET_TEXT'
                   ? 'wallet display text'
                   : 'not supplied'}
             </div>

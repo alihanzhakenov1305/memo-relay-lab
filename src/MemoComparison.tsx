@@ -1,6 +1,6 @@
 import { memoDiff, visible } from './diff';
 import { observationMemoBytes, type Observation } from './reconcile';
-import { memoToText } from './zip321';
+import { classifyMemo } from './zip302';
 
 export function MemoComparison({
   expected,
@@ -13,10 +13,10 @@ export function MemoComparison({
 }) {
   const bytes = observation && observationMemoBytes(observation);
   if (!bytes) return <span className="empty">Not observed</span>;
-  let actual: string;
-  try {
-    actual = memoToText(bytes);
-  } catch {
+  const decoded = classifyMemo(bytes);
+  if (decoded.kind === 'EMPTY') return <span className="mono">No memo (0xF6)</span>;
+  const actual = decoded.text;
+  if (actual === undefined) {
     return (
       <span className="mono">
         Non-UTF-8 · {bytes.length} bytes

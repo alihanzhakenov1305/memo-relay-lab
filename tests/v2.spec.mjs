@@ -4,14 +4,16 @@ import { shot } from './shots.mjs';
 
 const vectors = JSON.parse(await readFile(new URL('../fixtures/zip321.json', import.meta.url), 'utf8'));
 const memo = 'MRL-20261212-A-B';
+const display = (text) => ({ encoding: 'WALLET_TEXT', text });
 const observation = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   network: 'TESTNET',
   source: 'SIMULATED',
-  status: 'CONFIRMED',
+  output: null,
+  chain: null,
   walletBuild: 'Zodl 1.0.0',
   amountZatoshi: '100000',
-  memoText: 'MRL-12-A-B XYZ ',
+  memo: display('MRL-12-A-B XYZ '),
   txid: 'ab'.repeat(32),
 };
 const unexpected = new WeakMap();
@@ -84,8 +86,7 @@ for (const width of [1440, 375]) {
       await expect(panel).toContainText('orchard · Orchard-only');
       await expect(panel).toContainText('Allowed format');
       await fits(page);
-      if (width === 1440)
-        await shot(page, 'v2-inspector.png');
+      if (width === 1440) await shot(page, 'v2-inspector.png');
       await button(page, 'Multiple recipients').click();
       await expect(panel).toContainText('✓ Valid');
       await expect(panel).toContainText('Blocked');
@@ -142,13 +143,13 @@ for (const width of [1440, 375]) {
       expect(JSON.parse(json)[1]).toMatchObject({
         walletBuild: 'Zodl 1.0.0',
         source: 'SIMULATED',
-        mismatchCode: 'MEMO_MISMATCH',
+        mismatchCode: 'MEMO_MISMATCH, NO_CONFIRMATION_METADATA',
       });
       for (const text of [table, json, preview, md]) {
         expect(text).toContain('SIMULATED');
         for (const s of [
           memo,
-          observation.memoText,
+          observation.memo.text,
           observation.txid,
           vectors.addresses.U,
           'zcash:',
@@ -203,12 +204,16 @@ for (const width of [1440, 375]) {
   });
 }
 test('empty, missing, non-UTF-8, pending and duplicate observations stay distinct', async ({ page }) => {
-  await drop(page, { ...observation, memoText: '' });
+  await drop(page, { ...observation, memo: display('') });
   await expect(page.getByTestId('memo-diff')).toContainText('(empty)');
-  await drop(page, { ...observation, memoText: undefined });
+  await drop(page, { ...observation, memo: null });
   await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
   await expect(page.locator('.codes')).toContainText('MEMO_MISSING');
-  await drop(page, { ...observation, txid: undefined, memoText: undefined, memoBase64url: '_w' });
+  await drop(page, {
+    ...observation,
+    txid: null,
+    memo: { encoding: 'ZIP302_FIELD', base64url: Buffer.alloc(512, 255).toString('base64url') },
+  });
   await expect(page.locator('.comparison')).toContainText('Non-UTF-8');
   await drop(page, { ...observation, status: 'PENDING' });
   await expect(page.getByTestId('verdict')).toHaveText('PENDING');
@@ -227,10 +232,10 @@ test('blank CSV evidence stays unavailable through the report, then resolves aft
   await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
   const unavailable = {
     ...observation,
-    source: 'LOCAL_WATCHER',
+    source: 'CSV_HINT',
     walletBuild: 'zcash-devtool@8e760fe8',
-    memoText: undefined,
-    txid: undefined,
+    memo: null,
+    txid: null,
     matchCount: 1,
     reason: 'CSV_MEMO_UNAVAILABLE',
     expected: { amountZatoshi: '100000', memoText: 'MRL-FAKE' },
@@ -250,8 +255,9 @@ test('blank CSV evidence stays unavailable through the report, then resolves aft
     observation: { memoEncoding: null },
     fingerprints: { observationMemo: null },
   });
-  await drop(page, { ...unavailable, reason: 'EXACT_CSV_OUTPUT', memoText: 'MRL-FAKE' });
-  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await drop(page, { ...unavailable, reason: 'EXACT_CSV_OUTPUT', memo: display('MRL-FAKE') });
+  await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+  await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · UNBOUND');
 });
 test('tabs show keyboard focus only and the mismatch preset uses a neutral selection', async ({ page }) => {
   await expect(page.locator('.request-row small').first()).toHaveText('100000 zatoshi');
@@ -301,19 +307,28 @@ for (const width of [1440, 320]) {
     await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
     await page.getByText('Enter wallet B data manually').click();
     await page.getByLabel('Wallet build', { exact: true }).fill('Zingo PC 3.0.0');
+    await page.getByLabel('Block height', { exact: true }).fill('4737123');
+    await page.getByLabel('Confirmations', { exact: true }).fill('31');
     await page.getByLabel('Observed amount (TAZ)').fill('0.001');
     await page.getByLabel('Observed memo').fill('MRL-FAKE');
     await button(page, 'Apply observation').click();
-    await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+    await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+    await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · UNBOUND');
     await expect(page.locator('.tag')).toHaveText('MANUAL_WALLET');
+    await expect(page.locator('.metadata')).toContainText('4,737,123');
+    await expect(page.locator('.metadata')).toContainText('31');
+    const manualReport = await download(page, 'Download Redacted Report');
+    expect(manualReport).not.toMatch(/4737123|blockHeight|confirmations/);
+    expect(JSON.parse(manualReport).verdict.inclusion).toBe('UNKNOWN');
     await fits(page);
     await page.getByLabel('Observed memo').fill('');
     await page.getByLabel('Wallet explicitly shows an empty memo').check();
     await button(page, 'Apply observation').click();
     await expect(page.getByTestId('memo-diff')).toContainText('empty');
-    await drop(page, { ...observation, source: 'LOCAL_WATCHER', memoText: 'MRL-FAKE' });
-    await expect(page.getByTestId('verdict')).toHaveText('MATCH');
-    await expect(page.locator('.tag')).toHaveText('LOCAL_WATCHER');
+    await drop(page, { ...observation, source: 'CSV_HINT', memo: display('MRL-FAKE') });
+    await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+    await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · UNBOUND');
+    await expect(page.locator('.tag')).toHaveText('CSV_HINT');
     await expect(page.getByRole('img')).toHaveCount(0);
     await expect(button(page, 'Copy URI')).toHaveCount(0);
     await fits(page);
@@ -330,7 +345,8 @@ test('a Unicode memo round-trips through the request, manual entry and verdict',
   await page.getByLabel('Observed amount (TAZ)').fill('0.001');
   await page.getByLabel('Observed memo').fill('Сәлем 👋');
   await button(page, 'Apply observation').click();
-  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+  await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · UNBOUND');
   await page.getByText('Local watcher command', { exact: true }).click();
   await expect(page.locator('.handoff')).toContainText('manual entry');
 });
@@ -343,7 +359,8 @@ test('a normalized Unicode memo is a mismatch with a named likely cause', async 
   await page.getByLabel('Wallet build', { exact: true }).fill('zingo-pc@3.0.0');
   await page.getByLabel('Observed memo').fill('Café MRL');
   await button(page, 'Apply observation').click();
-  await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
+  await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+  await expect(page.locator('.status-card')).toContainText('PAYLOAD_MISMATCH · UNBOUND');
   await expect(page.locator('.codes')).toContainText('MEMO_UNICODE_NORMALIZED');
   await expect(page.locator('.codes')).toContainText('Unicode normalization');
 });
@@ -373,4 +390,53 @@ test('the stress pack exports address-free vectors and loads a case into a live 
   await button(page, 'Use 512-byte maximum in a live test').click();
   await expect(page.locator('.byte-count')).toHaveText('512 / 512 bytes · UTF-8');
   await fits(page);
+});
+
+test('same-height reorg and duplicate pending retain their reasons in offline reports', async ({ page }) => {
+  await button(page, 'New Live Test').click();
+  await page.getByLabel('Orchard-only Testnet address').fill(zeroOrchard);
+  await page.getByLabel('Memo code', { exact: true }).fill('MRL-FAKE');
+  const chain = {
+    proof_source: 'VALIDATING_NODE',
+    consensus_branch_id: '42e13092',
+    block_height: 4737005,
+    block_hash: 'bc'.repeat(32),
+    tip_height: 4737006,
+    tip_hash: 'de'.repeat(32),
+    confirmations: 2,
+    checked_at_utc: '2026-12-13T10:00:00Z',
+  };
+  const input = {
+    ...observation,
+    source: 'LOCAL_WALLET_DB',
+    memo: display('MRL-FAKE'),
+    chain,
+    output: {
+      pool: 'ORCHARD',
+      output_index: 0,
+      recipient_account_ref: 'B',
+      direction: 'INCOMING',
+      is_change: false,
+    },
+  };
+  await drop(page, { ...input, source: 'RECORDED_TESTNET' });
+  await expect(page.getByRole('alert')).toContainText('Invalid observation');
+  await drop(page, input);
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await expect(page.locator('.status-card')).toContainText('DISPLAY_TEXT_MATCH');
+  await expect(page.locator('.status-card')).not.toContainText('RAW_BYTES_MATCH');
+  await drop(page, { ...input, chain: { ...chain, block_hash: 'ac'.repeat(32) } });
+  await expect(page.locator('.codes')).toContainText('BLOCK_CHANGED');
+  await expect(page.locator('.status-card')).toContainText('REGRESSED');
+  const second = { ...input, output: { ...input.output, output_index: 1 } };
+  await drop(page, second);
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  const pending = { ...second, chain: null, status: 'PENDING' };
+  await drop(page, pending);
+  await expect(page.locator('.codes')).toContainText('CONFIRMATION_REGRESSED');
+  await drop(page, pending);
+  await expect(page.locator('.codes')).toContainText('DUPLICATE_OBSERVATION');
+  const report = JSON.parse(await download(page, 'Download Redacted Report'));
+  expect(report.verdict.codes).toContain('CONFIRMATION_REGRESSED');
+  expect(report.verdict.notices).toEqual(['DUPLICATE_OBSERVATION']);
 });

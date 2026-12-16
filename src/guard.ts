@@ -29,14 +29,18 @@ export function looksLikeSeedPhrase(text: string): boolean {
 }
 
 // Conservative pattern check, never derive or validate key material.
-export function looksPrivate(value: string, allowTxid = false): boolean {
+export function isHash(value: unknown): value is string {
+  return typeof value === 'string' && /^[\da-f]{64}$/.test(value);
+}
+
+export function looksPrivate(value: string, hashField = false): boolean {
   const s = value.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g, '');
   return (
     key.test(s) ||
     sensitiveJsonField.test(s) ||
     wif.test(s) ||
     looksLikeSeedPhrase(s) ||
-    (!allowTxid && /^(?:0x)?[\da-f]{64}$/i.test(s.trim()))
+    (!(hashField && isHash(value)) && /^(?:0x)?[\da-f]{64}$/i.test(s.replace(/\0+$/, '').trim()))
   );
 }
 
@@ -44,14 +48,16 @@ function encodedPrivate(encoded: string): boolean {
   if (encoded.length > 1024) return false;
   try {
     const raw = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
-    return looksPrivate(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+    return looksPrivate(
+      new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))).replace(/\0+$/, ''),
+    );
   } catch {
     return false;
   }
 }
 
-export function guardInput(value: string, txid = false) {
-  if (value.length > 131072 || looksPrivate(value, txid)) throw new Error(BLOCKED);
+export function guardInput(value: string, hashField = false) {
+  if (value.length > 131072 || looksPrivate(value, hashField)) throw new Error(BLOCKED);
   if (value.includes('%')) {
     try {
       if (looksPrivate(decodeURIComponent(value))) throw new Error(BLOCKED);
@@ -65,6 +71,8 @@ export function guardInput(value: string, txid = false) {
 }
 
 export function guardObject(input: unknown) {
+  if (typeof input === 'string') return guardInput(input);
+  const root = input as Record<string, unknown>;
   const stack = [input];
   while (stack.length) {
     const item = stack.pop();
@@ -79,8 +87,13 @@ export function guardObject(input: unknown) {
       for (const [k, v] of Object.entries(item)) {
         if (secretField.test(k.replace(/[\s_-]/g, '')) || looksPrivate(k)) throw new Error(BLOCKED);
         if (typeof v === 'string') {
-          guardInput(v, k === 'txid');
-          if (k === 'memoBase64url' && encodedPrivate(v)) throw new Error(BLOCKED);
+          const txid =
+            k === 'txid' &&
+            (item === root ||
+              (root.schemaVersion === 2 && root.source === 'LOCAL_WALLET_DB' && item === root.expected));
+          const blockHash = item === root.chain && (k === 'block_hash' || k === 'tip_hash');
+          guardInput(v, txid || blockHash);
+          if ((k === 'memoBase64url' || k === 'base64url') && encodedPrivate(v)) throw new Error(BLOCKED);
         } else if (v && typeof v === 'object') stack.push(v);
       }
     }

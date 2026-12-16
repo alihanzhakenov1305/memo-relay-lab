@@ -14,9 +14,9 @@ node scripts/local-watcher.mjs \
 
 Use **Import Observation JSON** to open the private local result in the app. Do not share this raw file: it can contain the memo shown to wallet B. To share a result, use the application's **Download Redacted Report** instead. The watcher never asks for a seed, identity file or keys, and it neither signs nor broadcasts.
 
-The watcher checks the reported network and chain tip (`test`, height ≥ 4,726,000), then runs `sync → enhance → list-tx --mode csv`. The server tip does not prove B's individual output height. It counts only incoming wallet rows, preferring an exact amount + memo match; a unique memo-only match provides a possible amount mismatch. If the memo itself may have changed, `--allow-amount-only` additionally permits a **unique** amount-only row when the memo correlates to nothing; this can be unrelated on a reused wallet and is labeled as a candidate. Keep accounts isolated and assign a new memo per attempt.
+The watcher checks the reported network and chain tip (`test`, height ≥ 4,726,000), then runs `sync → enhance → list-tx --mode csv`. The server tip does not prove B's individual output height. The watcher first counts incoming rows with the requested memo. Two or more give `AMBIGUOUS_CSV_MATCH` even when just one has the requested amount. With one memo match, the watcher compares the amount. When no memo matches, `--allow-amount-only` can report a unique candidate with `NOT_COMPARED`. It omits that row’s unrelated memo.
 
-The pinned zcash-devtool CSV lists outputs and omits txid, block height, and confirmation count; these fields are not guessed. A selected row with readable memo text and a wallet-reported mined date is marked `CONFIRMED`, which is a wallet observation, not an independent proof. A row with no date is still pending. Repeated exact rows are counted as duplicates (not asserted to be distinct transactions). An ambiguous result or command failure writes `NEEDS_RECHECK` and exits 1. Bad arguments and output-write failures exit 2.
+The CSV lacks transaction IDs, output positions and chain proofs. Every watcher file uses `source: "CSV_HINT"` with null `txid`, `output` and `chain`. A date cannot confirm an output. Undated rows are pending. Command failures, ambiguous matches and dated rows without comparable evidence exit 1. Bad arguments and output-write failures exit 2.
 
 **Blank CSV cells.** Before or after enhancement, the CSV cannot distinguish a missing memo, empty text and non-text memos. With normal matching a blank tail cannot match a generated code. If amount-only matching is explicitly enabled, a unique blank candidate returns `CSV_MEMO_UNAVAILABLE` with no observed memo fields. A dated row needs rechecking and an undated row stays pending. Repeat sync and enhance, then check B. Never promote a blank cell. See the [watcher audit](../docs/watcher-nu8-audit.md).
 
@@ -24,4 +24,17 @@ The pinned zcash-devtool CSV lists outputs and omits txid, block height, and con
 
 ## Record a run
 
-The watcher (v2.1 and later) adds an `expected` object with the original amount string and test code to the **private** output. The browser compares against the current Workbench request. For a replay, verify the selected wallet output and its relation to the request first. Then run `npm run promote-live -- "$RUN/observation.json"` and rebuild. See the [recording guide](../README.md#run-and-promote). Keep observations and wallet databases out of version control and static hosting. The default output is ignored by Git. A custom output path may need its own exclusion.
+The watcher keeps the expected amount and test code in the private file. The browser compares the observation against the current Workbench request. A CSV hint cannot be promoted. Never combine CSV and transaction lists by row position.
+
+For [promotion](../README.md#run-and-promote), obtain a separate v2 observation from wallet B. The CSV watcher does not produce this evidence. Use these fields in the private JSON file.
+
+| Field | Required for promotion |
+| --- | --- |
+| `schemaVersion`, `network`, `source`, `walletBuild` | `2`, `TESTNET`, `LOCAL_WALLET_DB` and the wallet build label |
+| `txid` | 64 lowercase hex characters matching the transaction ID from wallet A |
+| `output` | An object with `pool` of `ORCHARD` or `IRONWOOD`, numeric `output_index`, a nonempty `recipient_account_ref` for B, `direction` of `INCOMING` and `is_change` set to false |
+| `amountZatoshi` | Unsigned decimal string |
+| `memo` | An object with `encoding` of `WALLET_TEXT` and a `text` string, or `ZIP302_FIELD` and an unpadded `base64url` string encoding exactly 512 bytes |
+| `chain` | An object with `proof_source` of `VALIDATING_NODE`, `consensus_branch_id` of `42e13092`, `block_height` at or above 4726000, `tip_height`, lowercase 64-hex `block_hash` and `tip_hash`, positive `confirmations` equal to tip height minus block height plus one, and ISO UTC `checked_at_utc` ending in Z |
+
+Keep the original `amountZatoshi`, `memoText` and sender `txid` in a separate private criteria file or in the observation’s `expected` object. Only the built-in loader assigns `RECORDED_TESTNET` after validating the redacted fixture. Keep observations, criteria and wallet databases outside version control and static hosting.

@@ -74,7 +74,7 @@ test('mismatch highlights the changed character and downloads only the redacted 
   expect(body).not.toContain('MRL-20261212-A-X');
   expect(body).not.toContain('100000');
   const report = JSON.parse(body);
-  expect(report.verdict).toMatchObject({ status: 'MISMATCH', codes: ['MEMO_MISMATCH'] });
+  expect(report.verdict).toMatchObject({ status: 'MISMATCH', codes: ['MEMO_MISMATCH', 'NO_CONFIRMATION_METADATA'] });
   expect(report.observation).toMatchObject({ source: 'SIMULATED', walletBuild: 'fixture 1.0.0' });
   expect(report.fingerprints.requestMemo).not.toEqual(report.fingerprints.observationMemo);
 });
@@ -93,16 +93,15 @@ test('imports observation JSON offline, highlights exact amount, detects repeate
     mimeType: 'application/json',
     buffer: Buffer.from(
       JSON.stringify({
-        schemaVersion: 1,
+        schemaVersion: 2,
         source: 'SIMULATED',
         network: 'TESTNET',
         walletBuild: 'fixture 1.0.0',
-        status: 'CONFIRMED',
         amountZatoshi: '100001',
-        memoText: demoMemo,
-        memoEncoding: 'WALLET_TEXT',
-        blockHeight: 4737005,
-        confirmations: 2,
+        memo: { encoding: 'WALLET_TEXT', text: demoMemo },
+        txid: null,
+        output: null,
+        chain: null,
       }),
     ),
   };

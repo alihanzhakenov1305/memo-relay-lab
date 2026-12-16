@@ -12,7 +12,14 @@ import type { MatrixRow } from './exports';
 import { BLOCKED, guardInput, guardJson } from './guard';
 import { ORCHARD_TEST_FIXTURE } from './address';
 import { parseAmount } from './zip321';
-import { MAX_OBSERVATION_BYTES, parseObservation, reconcile, type Observation } from './reconcile';
+import {
+  MAX_OBSERVATION_BYTES,
+  NU8_HEIGHT,
+  parseObservation,
+  reconcile,
+  type Observation,
+  type ReconciliationHistory,
+} from './reconcile';
 import {
   BLANK,
   DEMO,
@@ -23,6 +30,7 @@ import {
   summary,
   type Draft,
   type Manual,
+  type ManualCounts,
   type Mode,
 } from './lab';
 
@@ -45,6 +53,7 @@ export function App() {
   const [page, setPage] = useState<Page>('Workbench');
   const [warning, setWarning] = useState('');
   const [rows, setRows] = useState<MatrixRow[]>([]);
+  const history = useRef<ReconciliationHistory>(new Map());
   const obsEpoch = useRef(0);
 
   const replay = mode === 'recorded' ? recording : null;
@@ -62,12 +71,13 @@ export function App() {
   const uri = request?.uri ?? '';
   const qrAllowed = !!uri && (mode !== 'live' || (confirmedAddress && !isFixture));
   const observation = obs.current;
-  const verdict = replay?.verdict ?? reconcile(evidence, observation, obs.previous);
+  const verdict = replay?.verdict ?? obs.verdict ?? reconcile(evidence, observation);
 
   /** Any change to the request or observation invalidates pending imports and the report. */
   function resetObservation() {
     obsEpoch.current++;
     setRevision((v) => v + 1);
+    history.current.clear();
     setObs(EMPTY_STATE);
     setImported('');
     setObsError('');
@@ -102,9 +112,9 @@ export function App() {
     setPage('Workbench');
     window.scrollTo({ top: 0 });
   }
-  function observe(value: Observation) {
+  function observe(value: Observation, manualCounts: ManualCounts | null = null) {
     setRevision((v) => v + 1);
-    setObs((old) => ({ current: value, previous: old.current }));
+    setObs({ current: value, manualCounts, verdict: reconcile(evidence, value, history.current) });
   }
   async function importObservation(file?: File) {
     if (!file) return;
@@ -152,19 +162,24 @@ export function App() {
         if (!/^\d{1,9}$/.test(s)) throw new Error(label + ' must be an unsigned integer.');
         return parseInt(s, 10);
       };
+      const height = count(manual.height, 'Block height');
+      const confirmations = count(manual.confirmations, 'Confirmations');
+      // Manual counts can flag a problem but cannot supply the missing hashes or node proof.
       observe(
         parseObservation({
-          schemaVersion: 1,
+          schemaVersion: 2,
           network: 'TESTNET',
           source: 'MANUAL_WALLET',
-          status: manual.status,
+          status: confirmations === 0 ? 'PENDING' : manual.status,
+          reason: height !== undefined && height < NU8_HEIGHT ? 'PRE_NU8' : undefined,
           walletBuild: manual.build,
-          ...(manual.amount ? { amountZatoshi: parseAmount(manual.amount).toString() } : {}),
-          ...(manual.memo || emptyMemo ? { memoText: manual.memo, memoEncoding: 'WALLET_TEXT' } : {}),
-          ...(manual.txid ? { txid: manual.txid } : {}),
-          blockHeight: count(manual.height, 'Block height'),
-          confirmations: count(manual.confirmations, 'Confirmations'),
+          amountZatoshi: manual.amount ? parseAmount(manual.amount).toString() : null,
+          memo: manual.memo || emptyMemo ? { encoding: 'WALLET_TEXT', text: manual.memo } : null,
+          txid: manual.txid || null,
+          output: null,
+          chain: null,
         }),
+        { height, confirmations },
       );
     } catch (error) {
       setObsError(summary(error));
@@ -372,14 +387,13 @@ export function App() {
                   <span className="step">02</span>
                   <div>
                     <h2>Observation</h2>
-                    <p>Local watcher · wallet display text · self-reported</p>
+                    <p>Wallet B · {replay.observation.memoEncoding} · self-reported</p>
                   </div>
                 </div>
                 <div className="panel-content">
                   <strong>{replay.observation.walletBuild ?? 'Build withheld'}</strong>
                   <p>
-                    Height {replay.observation.blockHeight ?? 'unavailable'} · Confirmations{' '}
-                    {replay.observation.confirmations ?? 'unavailable'}
+                    {replay.observation.epoch} · {replay.observation.confirmationTier}
                   </p>
                 </div>
               </section>
@@ -407,6 +421,8 @@ export function App() {
               />
               <ObservationPanel
                 observation={observation}
+                inclusion={verdict.inclusion}
+                manualCounts={obs.manualCounts}
                 evidence={evidence}
                 memo={draft.memo}
                 imported={imported}

@@ -34,7 +34,7 @@ describe('local watcher: pinned devtool output', () => {
     ['', 'PENDING'],
   ])('blank memo with date %j remains unavailable', (date, status) => {
     const rows = parseWalletCsv(csv(row({ date, memo: '', fee: '' })));
-    expect(observeRows(rows, criteria)).toMatchObject({ status: 'PENDING', reason: 'NO_CSV_CANDIDATE' });
+    expect(observeRows(rows, criteria)).toMatchObject({ status: 'PENDING', reason: 'NO_MATCHING_OUTPUT' });
     const out = observeRows(rows, { ...criteria, allowAmountOnly: true });
     expect(out).toMatchObject({
       status,
@@ -54,11 +54,12 @@ describe('local watcher: pinned devtool output', () => {
   test('the CSV tail is literal, including whitespace-only text and an unknown fee', () => {
     const rows = parseWalletCsv('\uFEFF' + csv(row({ memo: '  ', fee: '' })).replaceAll('\r\n', '\n'));
     expect(observeRows(rows, { ...criteria, allowAmountOnly: true })).toMatchObject({
-      status: 'CONFIRMED',
-      memoText: '  ',
-      memoEncoding: 'WALLET_TEXT',
+      status: 'NEEDS_RECHECK',
+      memo: null,
+      payload: 'NOT_COMPARED',
       reason: 'AMOUNT_ONLY_CANDIDATE',
     });
+    expect(rows[0].memoText).toBe('  ');
     expect(parseWalletCsv(csv(row({ volume: '123.45600001 TAZ', fee: '' })))[0].amountZatoshi).toBe(
       '12345600001',
     );
@@ -66,9 +67,9 @@ describe('local watcher: pinned devtool output', () => {
   test('a later enhanced row takes priority over a blank amount-only candidate', () => {
     const rows = parseWalletCsv(csv(row({ memo: '' }), row()));
     expect(observeRows(rows, { ...criteria, allowAmountOnly: true })).toMatchObject({
-      status: 'CONFIRMED',
+      status: 'NEEDS_RECHECK',
       reason: 'EXACT_CSV_OUTPUT',
-      memoText: CODE,
+      memo: { encoding: 'WALLET_TEXT', text: CODE },
       matchCount: 1,
     });
   });
@@ -83,17 +84,14 @@ describe('local watcher: pinned devtool output', () => {
     expect(result).toMatchObject({ status: 'NEEDS_RECHECK', reason: 'ENHANCE_FAILED' });
     expect(result).not.toHaveProperty('memoText');
   });
-  test('legacy blank amount-only CSV is unknown while explicit manual empty text stays empty', () => {
-    const legacy = {
+  test('blank CSV is unknown while explicit manual empty text stays empty', () => {
+    const blank = {
       ...observeRows(parseWalletCsv(csv(row())), criteria),
       reason: 'AMOUNT_ONLY_CANDIDATE',
-      memoText: '',
+      memo: { encoding: 'WALLET_TEXT', text: '' },
     };
-    const data = parseObservation(legacy);
-    expect(data).toMatchObject({ reason: 'CSV_MEMO_UNAVAILABLE', status: 'NEEDS_RECHECK' });
-    expect(data).not.toHaveProperty('memoEncoding');
-    expect(data).not.toHaveProperty('memoText');
-    expect(parseObservation({ ...legacy, source: 'MANUAL_WALLET' }).memoText).toBe('');
+    expect(parseObservation(blank)).toMatchObject({ reason: 'CSV_MEMO_UNAVAILABLE', memo: null });
+    expect(parseObservation({ ...blank, source: 'MANUAL_WALLET' }).memo).toEqual(blank.memo);
   });
   test('maps unsigned padded TAZ without floating point and keeps free-text tail exact', () => {
     const memo = '  A, "B", Ж  ';
@@ -115,45 +113,63 @@ describe('local watcher: pinned devtool output', () => {
     expect(observeRows(parseWalletCsv(csv(row({ action: 'SEND' }))), criteria)).toMatchObject({
       status: 'PENDING',
       matchCount: 0,
-      reason: 'NO_CSV_CANDIDATE',
+      reason: 'NO_MATCHING_OUTPUT',
     });
     expect(observeRows(parseWalletCsv(csv(row({ date: '' }))), criteria)).toMatchObject({
       status: 'PENDING',
       matchCount: 1,
-      memoText: CODE,
+      memo: { encoding: 'WALLET_TEXT', text: CODE },
     });
   });
   test('counts repeated matching rows but never invents height, confirmations or txid', () => {
     const result = observeRows(parseWalletCsv(csv(row(), row())), criteria);
-    expect(result).toEqual({
-      schemaVersion: 1,
-      source: 'LOCAL_WATCHER',
+    expect(result).toMatchObject({
+      schemaVersion: 2,
+      source: 'CSV_HINT',
       network: 'TESTNET',
       walletBuild: '8e760fe8',
-      status: 'CONFIRMED',
-      amountZatoshi: '100000',
-      memoText: CODE,
-      memoEncoding: 'WALLET_TEXT',
+      status: 'NEEDS_RECHECK',
+      amountZatoshi: null,
+      memo: null,
       matchCount: 2,
-      reason: 'EXACT_CSV_OUTPUT',
+      txid: null,
+      output: null,
+      chain: null,
+      reason: 'AMBIGUOUS_CSV_MATCH',
+      binding: 'AMBIGUOUS',
     });
+  });
+  test.each([true, false])('checks memo ambiguity before ranking amounts, exact first = %s', (first) => {
+    const pair = [row(), row({ volume: '  0.00200000 TAZ', date: '2026-12-13 09:05:52 +00:00:00' })];
+    const out = observeRows(parseWalletCsv(csv(...(first ? pair : pair.reverse()))), criteria);
+    expect(out).toMatchObject({ binding: 'AMBIGUOUS', reason: 'AMBIGUOUS_CSV_MATCH', matchCount: 2 });
+    expect(
+      comparePayload({ amountZatoshi: 100000n, memo: new TextEncoder().encode(CODE) }, out),
+    ).toMatchObject({ binding: 'AMBIGUOUS', payload: 'NOT_COMPARED', codes: ['AMBIGUOUS_CSV_MATCH'] });
   });
   test('returns a memo-correlated wrong amount or explicit unique amount-only candidate', () => {
     expect(observeRows(parseWalletCsv(csv(row({ volume: '  0.00200000 TAZ' }))), criteria)).toMatchObject({
-      status: 'CONFIRMED',
+      status: 'NEEDS_RECHECK',
       amountZatoshi: '200000',
+      payload: 'PAYLOAD_MISMATCH',
       reason: 'MEMO_CANDIDATE',
     });
     const rows = parseWalletCsv(csv(row({ memo: 'changed' })));
     expect(observeRows(rows, criteria).status).toBe('PENDING');
     expect(observeRows(rows, { ...criteria, allowAmountOnly: true })).toMatchObject({
-      status: 'CONFIRMED',
-      memoText: 'changed',
+      status: 'NEEDS_RECHECK',
+      memo: null,
+      payload: 'NOT_COMPARED',
       reason: 'AMOUNT_ONLY_CANDIDATE',
     });
+    const hint = observeRows(rows, { ...criteria, allowAmountOnly: true });
+    expect(
+      comparePayload({ amountZatoshi: 100000n, memo: new TextEncoder().encode(CODE) }, hint),
+    ).toMatchObject({ payload: 'NOT_COMPARED', memoDiff: false, binding: 'UNBOUND' });
+    expect(JSON.stringify(hint)).not.toContain('changed');
     expect(observeRows([...rows, ...rows], { ...criteria, allowAmountOnly: true })).toMatchObject({
       status: 'NEEDS_RECHECK',
-      reason: 'AMBIGUOUS_CSV_CANDIDATES',
+      reason: 'AMBIGUOUS_CSV_MATCH',
     });
   });
   test('performs preflight, sync, enhance, CSV in order and rejects a non-Testnet response', async () => {
@@ -164,7 +180,7 @@ describe('local watcher: pinned devtool output', () => {
           ? csv(row())
           : '',
     );
-    expect(await collectObservation(options, runner)).toMatchObject({ status: 'CONFIRMED' });
+    expect(await collectObservation(options, runner)).toMatchObject({ status: 'NEEDS_RECHECK' });
     expect(runner.mock.calls.map(([, args]) => args.slice(3))).toEqual([
       ['get-info', '-s', 'zecrocks'],
       ['sync', '-s', 'zecrocks'],
@@ -178,6 +194,20 @@ describe('local watcher: pinned devtool output', () => {
     });
     expect(wrongNet).toHaveBeenCalledTimes(1);
   });
+  test.each([
+    [4725999, '42e13092', 'PRE_NU8'],
+    [4726000, 'ffffffff', 'BRANCH_MISMATCH'],
+  ])('preserves the preflight failure at %s', async (chain_tip_height, consensus_branch_id, reason) => {
+    const run = vi.fn(async () =>
+      JSON.stringify({ chain_name: 'test', chain_tip_height, consensus_branch_id }),
+    );
+    const data = await collectObservation(options, run);
+    expect(data.reason).toBe(reason);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(
+      comparePayload({ amountZatoshi: 100000n, memo: new TextEncoder().encode(CODE) }, data).codes,
+    ).toContain(reason);
+  });
   test('reports CLI failure without forwarding a tool error or subprocess output', async () => {
     const runner = vi.fn(async (_: string, args: string[]) => {
       if (args[3] === 'get-info') return '{"chain_name":"test","chain_tip_height":4726001}';
@@ -189,7 +219,7 @@ describe('local watcher: pinned devtool output', () => {
     expect(runner).toHaveBeenCalledTimes(2);
     expect(() => parseOptions(['--secret', 'seed'])).toThrow('INVALID_OPTIONS');
   });
-  test('runs real watcher CLI with a mock binary and promotes its independent criteria', async () => {
+  test('runs real watcher CLI with a mock binary and refuses to promote an unbound payload match', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'mrl-watcher-'));
     try {
       const fake = join(dir, 'mock devtool.mjs');
@@ -237,17 +267,17 @@ describe('local watcher: pinned devtool output', () => {
           .map((line) => JSON.parse(line)[0]),
       ).toEqual(['get-info', 'sync', 'enhance', 'list-tx']);
       expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
-        status: 'CONFIRMED',
+        status: 'NEEDS_RECHECK',
         matchCount: 1,
-        memoText: CODE,
+        memo: { encoding: 'WALLET_TEXT', text: CODE },
         expected: { amountZatoshi: '100000', memoText: CODE },
       });
       if (!windows) expect(statSync(output).mode & 0o777).toBe(0o600);
       const target = join(dir, 'replay.json');
-      const result = await promote(output, target);
-      expect(result.verdict.status).toBe('MATCH');
-      expect(result.observation?.source).toBe('RECORDED_TESTNET');
-      expect(readFileSync(target, 'utf8')).not.toContain(CODE);
+      const data = JSON.parse(readFileSync(output, 'utf8'));
+      expect(data).toMatchObject({ payload: 'PAYLOAD_MATCH', binding: 'UNBOUND', inclusion: 'UNKNOWN' });
+      await expect(promote(output, target)).rejects.toThrow('bound wallet B');
+      expect(() => statSync(target)).toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

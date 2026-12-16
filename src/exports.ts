@@ -1,24 +1,45 @@
-import { fingerprint, MEMO_DIAGNOSTIC_TEXT, MEMO_DIAGNOSTICS, type RedactedReport } from './reconcile';
+import {
+  publicVerdict,
+  fingerprint,
+  MEMO_DIAGNOSTIC_TEXT,
+  MEMO_DIAGNOSTICS,
+  type RedactedReport,
+} from './reconcile';
 
 export function matrixRow(report: RedactedReport) {
   const obs = report.observation;
   if (!obs) throw new Error('Observation required');
-  const { status, codes } = report.verdict;
-  const reasons = codes.filter((c) => c !== 'NO_CONFIRMATION_METADATA');
+  const { status, codes, notices, payload, binding, rawBytes, displayText } = publicVerdict(report.verdict);
   return {
     walletBuild: obs.walletBuild,
     source: obs.source,
     verdict: status,
-    mismatchCode: reasons.join(', ') || null,
-    blockHeight: obs.blockHeight,
+    payload,
+    binding,
+    rawBytes,
+    displayText,
+    mismatchCode: codes.join(', ') || null,
+    notices,
+    network: report.network,
+    epoch: obs.epoch,
+    branch: obs.branch,
+    confirmationTier: obs.confirmationTier,
   };
 }
 export type MatrixRow = ReturnType<typeof matrixRow>;
+export function matrixResult(row: MatrixRow) {
+  return [row.verdict, row.payload, row.binding, row.rawBytes, row.displayText]
+    .filter((value) => value !== 'NOT_COMPARED')
+    .join(' · ');
+}
+export function matrixChain(row: MatrixRow) {
+  return [row.network, row.epoch, 'branch ' + row.branch, row.confirmationTier].join(' · ');
+}
 export function matrixMarkdown(rows: MatrixRow[]) {
   return [
     '## Memo Relay Lab · Testnet compatibility',
     '',
-    '| Wallet build | Provenance | Verdict | Mismatch code | Block height |',
+    '| Wallet build | Provenance | Verdict | Reasons | Chain |',
     '| --- | --- | --- | --- | ---: |',
     ...rows.map(
       (r) =>
@@ -26,9 +47,9 @@ export function matrixMarkdown(rows: MatrixRow[]) {
         [
           r.walletBuild ?? 'Withheld',
           r.source,
-          r.verdict,
-          r.mismatchCode ?? '—',
-          r.blockHeight ?? 'Unknown',
+          matrixResult(r),
+          [r.mismatchCode, ...r.notices].filter(Boolean).join(', ') || '—',
+          matrixChain(r),
         ].join(' | ') +
         ' |',
     ),
@@ -40,7 +61,9 @@ export function matrixMarkdown(rows: MatrixRow[]) {
 
 export function githubIssue(report: RedactedReport) {
   const obs = report.observation;
-  const { status, codes } = report.verdict;
+  const { status, codes, notices, payload, binding, inclusion, rawBytes, displayText } = publicVerdict(
+    report.verdict,
+  );
   return [
     '## ZIP-321 · Testnet · ' + status + ' · ' + (obs?.source ?? 'No observation'),
     '',
@@ -51,15 +74,14 @@ export function githubIssue(report: RedactedReport) {
     '### Environment',
     '- Sender build — ' + (report.senderWalletBuild ?? 'Withheld or unavailable'),
     '- Recipient build — ' + (obs?.walletBuild ?? 'Withheld or unavailable'),
-    '- Observation — ' + (obs?.status ?? 'None') + ' / ' + (obs?.memoEncoding ?? 'No memo format'),
-    '- Height — ' +
-      (obs?.blockHeight ?? 'Unknown') +
-      ' · Confirmations — ' +
-      (obs?.confirmations ?? 'Unknown'),
+    '- Comparison — ' + [payload, binding, inclusion].join(' / '),
+    '- Memo — ' + [obs?.memoEncoding ?? 'No memo format', rawBytes, displayText].join(' / '),
+    '- Epoch — ' + (obs?.epoch ?? 'UNKNOWN') + ' · Branch — ' + (obs?.branch ?? 'UNKNOWN'),
+    ...notices.map((notice) => '- Notice — ' + notice),
     '',
     '### Reproduction',
     '1. Create a single-recipient Orchard-only Testnet request with a fresh memo code.',
-    '2. Compare wallet B’s observation against the original zatoshi amount and exact memo bytes.',
+    '2. Compare wallet B’s observation against the original zatoshi amount and the available ZIP-302 field or display text.',
     '',
     '**Expected** — Both fields match after confirmation.',
     '**Observed** — ' + status + (codes.length ? ' (' + codes.join(', ') + ')' : ''),
@@ -77,7 +99,20 @@ export async function replayReport(report: RedactedReport): Promise<RedactedRepo
   const hash = (kind: string, s: string) => fingerprint(salt, kind, new TextEncoder().encode(s));
   const fp = report.fingerprints;
   return {
-    ...report,
+    schemaVersion: 2,
+    kind: 'MEMO_RELAY_REDACTED_REPORT',
+    network: 'TESTNET',
+    verdict: publicVerdict(report.verdict),
+    senderWalletBuild: report.senderWalletBuild,
+    observation: report.observation && {
+      source: report.observation.source,
+      walletBuild: report.observation.walletBuild,
+      epoch: report.observation.epoch,
+      branch: report.observation.branch,
+      confirmationTier: report.observation.confirmationTier,
+      memoEncoding: report.observation.memoEncoding,
+    },
+    fingerprintScope: 'PER_EXPORT_SALTED_SHA256',
     fingerprints: {
       receiver: null,
       requestMemo: await hash('memo', fp.requestMemo),

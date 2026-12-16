@@ -83,6 +83,29 @@ describe('guard', () => {
     const txid = 'a1'.repeat(32);
     expect(guardJson(JSON.stringify({ txid }))).toEqual({ txid });
   });
+  it('limits hash exceptions to validated root txid and chain hash paths', () => {
+    const hash = 'ab'.repeat(32);
+    const chain = { block_hash: hash, tip_hash: hash };
+    expect(guardJson(JSON.stringify({ txid: hash, chain }))).toEqual({ txid: hash, chain });
+    const field = Buffer.alloc(512);
+    field.write(hash);
+    for (const data of [
+      hash,
+      { memo: { text: hash + '\0' } },
+      { txid: hash.toUpperCase() },
+      { txid: '0x' + hash },
+      { extra: { txid: hash } },
+      { extra: { chain } },
+      { block_hash: hash },
+      { chain: { txid: hash } },
+      { memo: { text: hash } },
+      { memo: { base64url: field.toString('base64url') } },
+      { output: { recipient_account_ref: hash } },
+      { ignored: [hash] },
+      { chain: { tip_hash: privateText } },
+    ])
+      expect(() => guardJson(JSON.stringify(data))).toThrow(BLOCKED);
+  });
   it('prefills exact bigints and no receiver', () => {
     const command = watcherCommand(2099999999999999n, 'MRL-01');
     expect(command).toContain('--amount-zatoshi 2099999999999999 --memo MRL-01');
@@ -146,29 +169,31 @@ describe('diff', () => {
 describe('closed exports', () => {
   const request = { address: U, amountZatoshi: 123456789n, memo: new TextEncoder().encode('PRIVATE-CODE') };
   const obs: Observation = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     network: 'TESTNET',
     source: 'SIMULATED',
     walletBuild: 'Zodl 1.2.3',
-    memoText: 'OTHER-CODE',
-    status: 'CONFIRMED',
+    memo: { encoding: 'WALLET_TEXT', text: 'OTHER-CODE' },
+    output: null,
+    chain: null,
     amountZatoshi: '987654321',
     txid: 'ee'.repeat(32),
-    reason: 'zcash:private',
   };
   it.each(OBSERVATION_SOURCES)('redacts issue + matrix for %s', async (source) => {
-    const report = await buildRedactedReport(request, { ...obs, source }, reconcile(request, obs));
+    const input = { ...obs, source };
+    const report = await buildRedactedReport(request, input, reconcile(request, input));
     const row = matrixRow(report);
-    expect(row).toEqual({
+    const code = source === 'CSV_HINT' ? 'AMOUNT_ONLY_CANDIDATE' : 'MEMO_MISMATCH';
+    expect(row).toMatchObject({
       source,
       walletBuild: obs.walletBuild,
-      verdict: 'MISMATCH',
-      mismatchCode: 'AMOUNT_MISMATCH, MEMO_MISMATCH',
-      blockHeight: null,
+      verdict: source === 'SIMULATED' ? 'MISMATCH' : 'NEEDS_RECHECK',
+      confirmationTier: 'UNKNOWN',
     });
+    expect(row.mismatchCode).toContain('NO_CONFIRMATION_METADATA');
     for (const text of [githubIssue(report), matrixMarkdown([row]), JSON.stringify([row])]) {
       expect(text).toContain(source);
-      expect(text).toContain('MEMO_MISMATCH');
+      expect(text).toContain(code);
       for (const secret of [U, 'zcash:', obs.txid!, '123456789', '987654321', 'PRIVATE-CODE', 'OTHER-CODE'])
         expect(text).not.toContain(secret);
     }
@@ -182,9 +207,10 @@ describe('closed exports', () => {
     const input: Observation = {
       ...obs,
       walletBuild,
-      memoText: undefined,
-      memoEncoding: 'RAW_BYTES',
-      memoBase64url: Buffer.from('deadbeef').toString('base64url'),
+      memo: {
+        encoding: 'ZIP302_FIELD',
+        base64url: Buffer.from('deadbeef'.padEnd(512, '\0')).toString('base64url'),
+      },
     };
     const report = await buildRedactedReport(request, input, reconcile(request, input));
     expect(matrixRow(report).walletBuild).toBeNull();
@@ -197,7 +223,10 @@ describe('recovery phrase and key detection', () => {
   it.each([
     twelve,
     twelve.toUpperCase(),
-    twelve.split(' ').map((w, i) => i + 1 + '. ' + w).join('\n'),
+    twelve
+      .split(' ')
+      .map((w, i) => i + 1 + '. ' + w)
+      .join('\n'),
     'my_uviewtest1abc',
     'key=zxviewtestsapling1abc',
     'uivktest1abc',

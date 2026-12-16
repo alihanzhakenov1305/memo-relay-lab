@@ -24,33 +24,35 @@ test('mined empty cell is unavailable with amount-only opt-in; no memo fields', 
   const out = read([row({memo:''})], {allowAmountOnly:true});
   assert.equal(out.status, 'NEEDS_RECHECK');
   assert.equal(out.reason, 'CSV_MEMO_UNAVAILABLE');
-  assert.ok(!('memoText' in out) && !('memoEncoding' in out));
+  assert.equal(out.memo, null);
 });
 
 test('unmined empty cell remains pending and unavailable', () => {
   const out = read([row({date:'',memo:''})], {allowAmountOnly:true});
   assert.equal(out.status, 'PENDING');
   assert.equal(out.reason, 'CSV_MEMO_UNAVAILABLE');
-  assert.ok(!('memoText' in out) && !('memoEncoding' in out));
+  assert.equal(out.memo, null);
 });
 
 test('missing date with text is pending and persists the observed text only', () => {
   const out = read([row({date:''})]);
   assert.equal(out.status, 'PENDING');
-  assert.equal(out.memoText, code);
-  assert.ok(!('txid' in out) && !('blockHeight' in out) && !('confirmations' in out));
+  assert.equal(out.memo.text, code);
+  assert.equal(out.txid, null);
+  assert.equal(out.chain, null);
 });
 
-test('default ignores nonmatching memo and SEND; exact mined output is confirmed', () => {
+test('default ignores nonmatching memo and SEND; a mined date cannot confirm a payment', () => {
   assert.equal(read([row({memo:'other'}),row({action:'SEND'})]).status,'PENDING');
-  assert.equal(read([row()]).status,'CONFIRMED');
+  assert.equal(read([row()]).status,'NEEDS_RECHECK');
   assert.equal(read([row()]).reason,'EXACT_CSV_OUTPUT');
 });
 
 test('duplicate exact rows count outputs, not invented txids', () => {
   const out = read([row(),row()]);
   assert.equal(out.matchCount,2);
-  assert.ok(!('txid' in out));
+  assert.equal(out.txid, null);
+  assert.equal(out.binding, 'AMBIGUOUS');
 });
 
 test('mock executable calls exact ordered commands; no CSV accepted on preflight failure', async () => {
@@ -63,7 +65,7 @@ test('mock executable calls exact ordered commands; no CSV accepted on preflight
       : args[3] === 'list-tx' ? csv(row()) : '';
   };
   const result = await collectObservation(options, run);
-  assert.equal(result.status,'CONFIRMED');
+  assert.equal(result.status,'NEEDS_RECHECK');
   assert.deepEqual(calls, [
     ['wallet','-w',options.wallet,'get-info','-s',options.server],
     ['wallet','-w',options.wallet,'sync','-s',options.server],

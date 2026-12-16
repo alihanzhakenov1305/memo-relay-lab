@@ -1,63 +1,65 @@
-import {
-  MEMO_DIAGNOSTICS,
-  NU8_HEIGHT,
-  outcome,
-  walletVersion,
-  type RedactedReport,
-  type VerdictCode,
-} from './reconcile.ts';
+import { isHash } from './guard.ts';
+import { MEMO_DIAGNOSTICS, walletVersion, type RedactedReport, type VerdictCode } from './reconcile.ts';
 
-// Enforce a closed schema before Vite can embed a recording in the public bundle.
+// Only the built-in loader can upgrade a promoted DB report to recorded provenance.
 export function validateRecording(input: unknown): RedactedReport {
   const fail = (): never => {
     throw new Error('Invalid redacted recording. Run promote-live again.');
   };
   const report = input as RedactedReport;
   const obs = report?.observation,
-    fp = report?.fingerprints;
+    fp = report?.fingerprints,
+    v = report?.verdict;
   if (
     !obs ||
     !fp ||
-    obs.source !== 'RECORDED_TESTNET' ||
-    obs.status !== 'CONFIRMED' ||
-    obs.memoEncoding !== 'WALLET_TEXT' ||
-    !report.verdict ||
+    !v ||
+    !Array.isArray(v.codes) ||
+    !isHash(fp.requestMemo) ||
+    !isHash(fp.observationMemo) ||
+    !isHash(fp.txid) ||
     (obs.walletBuild !== null &&
-      (typeof obs.walletBuild !== 'string' || walletVersion(obs.walletBuild, []) !== obs.walletBuild))
+      (typeof obs.walletBuild !== 'string' ||
+        walletVersion(obs.walletBuild, []) !== obs.walletBuild ||
+        /fixture|simulated/i.test(obs.walletBuild))) ||
+    (obs.memoEncoding !== 'WALLET_TEXT' && obs.memoEncoding !== 'ZIP302_FIELD')
   )
     return fail();
-  for (const [value, min] of [
-    [obs.blockHeight, NU8_HEIGHT],
-    [obs.confirmations, 1],
-  ] as const) {
-    if (value !== null && (!Number.isSafeInteger(value) || value < min || value > 0xffffffff)) return fail();
-  }
-  for (const value of [fp.requestMemo, fp.observationMemo, ...(fp.txid === null ? [] : [fp.txid])]) {
-    if (typeof value !== 'string' || !/^[\da-f]{64}$/.test(value)) return fail();
-  }
+
+  const amountDiff = v.amountDiff === true;
+  const memoDiff = fp.requestMemo !== fp.observationMemo;
   const codes: VerdictCode[] = [];
-  if (report.verdict.amountDiff === true) codes.push('AMOUNT_MISMATCH');
-  if (fp.requestMemo !== fp.observationMemo) codes.push('MEMO_MISMATCH');
-  if (codes.length > 1) return fail();
-  // Diagnostics are recomputed in canonical order and only accompany a memo mismatch.
-  const claimed: unknown[] = Array.isArray(report.verdict.codes) ? report.verdict.codes : [];
-  const diagnostics = MEMO_DIAGNOSTICS.filter((code) => claimed.includes(code));
-  if (diagnostics.length && !codes.includes('MEMO_MISMATCH')) return fail();
-  codes.push(...diagnostics);
-  const status = codes.length ? 'MISMATCH' : 'MATCH';
-  if (obs.blockHeight === null || obs.confirmations === null) codes.push('NO_CONFIRMATION_METADATA');
+  if (amountDiff) codes.push('AMOUNT_MISMATCH');
+  if (memoDiff) codes.push('MEMO_MISMATCH', ...MEMO_DIAGNOSTICS.filter((code) => v.codes.includes(code)));
+  const raw = obs.memoEncoding === 'ZIP302_FIELD';
   const clean: RedactedReport = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'MEMO_RELAY_REDACTED_REPORT',
     network: 'TESTNET',
-    verdict: outcome(status, codes),
+    verdict: {
+      status: codes.length ? 'MISMATCH' : 'MATCH',
+      payload: codes.length ? 'PAYLOAD_MISMATCH' : 'PAYLOAD_MATCH',
+      binding: 'BOUND',
+      inclusion: 'CONFIRMED',
+      rawBytes: raw ? (memoDiff ? 'RAW_BYTES_MISMATCH' : 'RAW_BYTES_MATCH') : 'NOT_COMPARED',
+      displayText:
+        raw && memoDiff && v.displayText === 'NOT_COMPARED'
+          ? 'NOT_COMPARED'
+          : memoDiff
+            ? 'DISPLAY_TEXT_MISMATCH'
+            : 'DISPLAY_TEXT_MATCH',
+      codes,
+      notices: [],
+      amountDiff,
+      memoDiff,
+    },
     senderWalletBuild: null,
     observation: {
-      source: obs.source,
+      source: 'LOCAL_WALLET_DB',
       walletBuild: obs.walletBuild,
-      status: obs.status,
-      blockHeight: obs.blockHeight,
-      confirmations: obs.confirmations,
+      epoch: 'NU8',
+      branch: 'NU8',
+      confirmationTier: 'CONFIRMED',
       memoEncoding: obs.memoEncoding,
     },
     fingerprints: {
@@ -69,5 +71,5 @@ export function validateRecording(input: unknown): RedactedReport {
     fingerprintScope: 'PER_EXPORT_SALTED_SHA256',
   };
   if (JSON.stringify(clean) !== JSON.stringify(input)) return fail();
-  return clean;
+  return { ...clean, observation: { ...clean.observation!, source: 'RECORDED_TESTNET' } };
 }

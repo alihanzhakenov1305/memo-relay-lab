@@ -1,34 +1,18 @@
-/** The comparison is local and measures the wallet observation supplied by the user.
- * It does not independently verify a node, chain proof, wallet identity, or memo transport. */
-export const NU8_HEIGHT = 4_726_000;
-/** One limit for observation files in the browser, the promotion script and the parser. */
-export const MAX_OBSERVATION_BYTES = 32_768;
-export const OBSERVATION_SOURCES = [
-  'RECORDED_TESTNET',
-  'LOCAL_WATCHER',
-  'MANUAL_WALLET',
-  'SIMULATED',
-] as const;
-export const OBSERVATION_STATUSES = ['CONFIRMED', 'PENDING', 'NEEDS_RECHECK'] as const;
-export type ObservationSource = (typeof OBSERVATION_SOURCES)[number];
-export type ObservationStatus = (typeof OBSERVATION_STATUSES)[number];
-export type Observation = {
-  schemaVersion: 1;
-  source: ObservationSource;
-  network: 'TESTNET';
-  walletBuild: string;
-  status: ObservationStatus;
-  amountZatoshi?: string;
-  memoText?: string;
-  memoBase64url?: string;
-  memoEncoding?: 'WALLET_TEXT' | 'RAW_BYTES';
-  blockHeight?: number;
-  confirmations?: number;
-  txid?: string;
-  matchCount?: number;
-  reason?: string;
-};
+import { classifyMemo } from './zip302.ts';
+import {
+  REASONS,
+  maxAmount,
+  NU8_BRANCH,
+  NU8_HEIGHT,
+  observationMemoBytes,
+  parseObservation,
+  type Observation,
+  type ObservationSource,
+} from './observation.ts';
+export * from './observation.ts';
 
+const utf8 = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 export type RequestEvidence = {
   address: string;
   amountZatoshi: bigint;
@@ -36,27 +20,6 @@ export type RequestEvidence = {
   walletBuild?: string;
 };
 export type VerdictStatus = 'MATCH' | 'MISMATCH' | 'DUPLICATE' | 'PENDING' | 'NEEDS_RECHECK';
-export type VerdictCode =
-  | 'REQUEST_INVALID'
-  | 'NO_OBSERVATION'
-  | 'UNCONFIRMED'
-  | 'RECHECK_REQUESTED'
-  | 'PRE_NU8'
-  | 'NO_CONFIRMATION_METADATA'
-  | 'AMOUNT_MISSING'
-  | 'MEMO_MISSING'
-  | 'CSV_MEMO_UNAVAILABLE'
-  | 'AMOUNT_MISMATCH'
-  | 'MEMO_MISMATCH'
-  | MemoDiagnostic
-  | 'DUPLICATE_CANDIDATES'
-  | 'DUPLICATE_OBSERVATION'
-  | 'CONFIRMATION_REGRESSED'
-  | 'ZERO_CONFIRMATIONS'
-  | 'NO_MATCHING_OUTPUT'
-  | 'BLOCK_CHANGED'
-  | 'OBSERVATION_CHANGED';
-
 /**
  * Likely causes of a memo mismatch, in a fixed order. They are categories only: no memo
  * content, length or position is exported.
@@ -79,163 +42,36 @@ export const MEMO_DIAGNOSTIC_TEXT: Record<MemoDiagnostic, string> = {
   MEMO_UNICODE_NORMALIZED: 'The text is equal after Unicode normalization (NFC/NFKC).',
 };
 
+const CODES = [
+  ...REASONS,
+  ...MEMO_DIAGNOSTICS,
+  'REQUEST_INVALID',
+  'NO_OBSERVATION',
+  'UNCONFIRMED',
+  'RECHECK_REQUESTED',
+  'AMOUNT_MISSING',
+  'MEMO_MISSING',
+  'AMOUNT_MISMATCH',
+  'MEMO_MISMATCH',
+  'DUPLICATE_CANDIDATES',
+  'ZERO_CONFIRMATIONS',
+  'OBSERVATION_CHANGED',
+  'INCONSISTENT_CHAIN',
+] as const;
+export type VerdictCode = (typeof CODES)[number];
+
 export type Verdict = {
   status: VerdictStatus;
+  payload: 'PAYLOAD_MATCH' | 'PAYLOAD_MISMATCH' | 'NOT_COMPARED';
+  binding: 'UNBOUND' | 'BOUND' | 'AMBIGUOUS';
+  inclusion: 'UNKNOWN' | 'PENDING' | 'SERVER_REPORTED' | 'CONFIRMED' | 'REGRESSED';
+  rawBytes: 'RAW_BYTES_MATCH' | 'RAW_BYTES_MISMATCH' | 'NOT_COMPARED';
+  displayText: 'DISPLAY_TEXT_MATCH' | 'DISPLAY_TEXT_MISMATCH' | 'NOT_COMPARED';
   codes: VerdictCode[];
+  notices: 'DUPLICATE_OBSERVATION'[];
   amountDiff: boolean;
   memoDiff: boolean;
 };
-
-const maxAmount = 2_100_000_000_000_000n;
-const utf8 = new TextEncoder();
-const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const isSource = (value: unknown): value is ObservationSource =>
-  OBSERVATION_SOURCES.some((entry) => value === entry);
-const isStatus = (value: unknown): value is ObservationStatus =>
-  OBSERVATION_STATUSES.some((entry) => value === entry);
-
-function invalid(field: string): never {
-  // Fixed field identifiers only: never echo wallet text, user file data, or keys.
-  const hints: Record<string, string> = {
-    schemaVersion: 'expected version 1',
-    network: 'use TESTNET',
-    source: 'use ' + OBSERVATION_SOURCES.join(', '),
-    status: 'use ' + OBSERVATION_STATUSES.join(', '),
-    walletBuild: 'supply a build label of 1–96 characters',
-    amountZatoshi: 'use an unsigned integer string in range, without leading zeros',
-    txid: 'expected 64 hexadecimal characters',
-    memoText: 'expected valid UTF-8 up to 512 bytes',
-    memoBase64url: 'use unpadded Base64URL up to 512 decoded bytes',
-    'memo representation': 'supply either memoText (WALLET_TEXT) or memoBase64url (RAW_BYTES)',
-    memoEncoding: 'use WALLET_TEXT or RAW_BYTES',
-    object: 'expected one JSON object',
-    'file size': 'the file exceeds 32 KB',
-    JSON: 'the file is not valid JSON',
-  };
-  throw new Error(
-    'Invalid observation: ' + field + ' — ' + (hints[field] ?? 'expected an unsigned 32-bit integer'),
-  );
-}
-
-function readText(value: unknown, field: string, limit: number, allowEmpty = true): string {
-  if (typeof value !== 'string' || value.length > limit || (!allowEmpty && value.trim() === ''))
-    return invalid(field);
-  return value;
-}
-
-function readInteger(value: unknown, field: string): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 0xffff_ffff)
-    return invalid(field);
-  return value;
-}
-
-function rawMemo(encoded: string): Uint8Array {
-  if (encoded.length > 683 || !/^[A-Za-z0-9_-]*$/.test(encoded) || encoded.length % 4 === 1)
-    return invalid('memoBase64url');
-  let decoded: string;
-  try {
-    decoded = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
-  } catch {
-    return invalid('memoBase64url');
-  }
-  if (
-    decoded.length > 512 ||
-    btoa(decoded).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== encoded
-  ) {
-    return invalid('memoBase64url');
-  }
-  return Uint8Array.from(decoded, (c) => c.charCodeAt(0));
-}
-
-function walletMemo(text: string): Uint8Array {
-  const bytes = utf8.encode(text);
-  if (bytes.length > 512 || decoder.decode(bytes) !== text) return invalid('memoText');
-  return bytes;
-}
-
-/** Validate the import; rebuild a closed shape. Unknown properties are never stored. */
-export function parseObservation(input: unknown): Observation {
-  if (typeof input === 'string') {
-    if (input.length > MAX_OBSERVATION_BYTES) return invalid('file size');
-    try {
-      input = JSON.parse(input);
-    } catch {
-      return invalid('JSON');
-    }
-  }
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) return invalid('object');
-  const row = input as Record<string, unknown>;
-  const defined = (key: string): boolean => Object.hasOwn(row, key) && row[key] !== undefined;
-  if (!defined('schemaVersion') || row.schemaVersion !== 1) return invalid('schemaVersion');
-  if (!defined('source') || !isSource(row.source)) return invalid('source');
-  if (!defined('network') || row.network !== 'TESTNET') return invalid('network');
-  if (!defined('walletBuild')) return invalid('walletBuild');
-  if (!defined('status') || !isStatus(row.status)) return invalid('status');
-  const walletBuild = readText(row.walletBuild, 'walletBuild', 96, false);
-  if (/[\u0000-\u001f\u007f]/.test(walletBuild)) return invalid('walletBuild');
-  const result: Observation = {
-    schemaVersion: 1,
-    source: row.source,
-    network: 'TESTNET',
-    walletBuild,
-    status: row.status,
-  };
-  if (defined('amountZatoshi')) {
-    const amount = readText(row.amountZatoshi, 'amountZatoshi', 16);
-    if (!/^(0|[1-9][0-9]{0,15})$/.test(amount) || BigInt(amount) > maxAmount) return invalid('amountZatoshi');
-    result.amountZatoshi = amount;
-  }
-  if (defined('blockHeight')) result.blockHeight = readInteger(row.blockHeight, 'blockHeight');
-  if (defined('confirmations')) result.confirmations = readInteger(row.confirmations, 'confirmations');
-  if (defined('matchCount')) result.matchCount = readInteger(row.matchCount, 'matchCount');
-  if (defined('txid')) {
-    const txid = readText(row.txid, 'txid', 64);
-    if (!/^[\da-fA-F]{64}$/.test(txid)) return invalid('txid');
-    result.txid = txid.toLowerCase();
-  }
-  if (defined('reason')) result.reason = readText(row.reason, 'reason', 256);
-  if (defined('memoText') && defined('memoBase64url')) return invalid('memo representation');
-  if (defined('memoEncoding') && row.memoEncoding !== 'WALLET_TEXT' && row.memoEncoding !== 'RAW_BYTES') {
-    return invalid('memoEncoding');
-  }
-  if (defined('memoText')) {
-    if (row.memoEncoding === 'RAW_BYTES') return invalid('memo representation');
-    const memo = readText(row.memoText, 'memoText', 512);
-    walletMemo(memo);
-    result.memoText = memo;
-    result.memoEncoding = 'WALLET_TEXT';
-  } else if (defined('memoBase64url')) {
-    if (row.memoEncoding === 'WALLET_TEXT') return invalid('memo representation');
-    const memo = readText(row.memoBase64url, 'memoBase64url', 683);
-    rawMemo(memo);
-    result.memoBase64url = memo;
-    result.memoEncoding = 'RAW_BYTES';
-  } else if (defined('memoEncoding')) {
-    // No plaintext or byte representation was supplied; this tag is not evidence.
-    result.memoEncoding = row.memoEncoding as Observation['memoEncoding'];
-  }
-  // Pre-2.1 amount-only watcher exports could label a blank CSV tail as
-  // confirmed text. Only CSV evidence has this ambiguity.
-  if (
-    result.source === 'LOCAL_WATCHER' &&
-    (result.reason === 'CSV_MEMO_UNAVAILABLE' ||
-      (result.reason === 'AMOUNT_ONLY_CANDIDATE' && result.memoText === ''))
-  ) {
-    if (result.memoBase64url !== undefined || result.memoText) return invalid('memo representation');
-    delete result.memoText;
-    delete result.memoEncoding;
-    result.reason = 'CSV_MEMO_UNAVAILABLE';
-    if (result.status !== 'PENDING') result.status = 'NEEDS_RECHECK';
-  }
-  return result;
-}
-
-export function observationMemoBytes(data: Observation): Uint8Array | undefined {
-  if (data.memoEncoding === 'RAW_BYTES' && data.memoBase64url !== undefined)
-    return rawMemo(data.memoBase64url);
-  if (data.memoText !== undefined && data.memoEncoding !== 'RAW_BYTES') return walletMemo(data.memoText);
-  return undefined;
-}
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((octet, index) => octet === b[index]);
@@ -273,114 +109,255 @@ export function memoDiagnostics(expected: Uint8Array, observed: Uint8Array): Mem
   return MEMO_DIAGNOSTICS.filter((code) => found.has(code));
 }
 
-function evidenceKey(data: Observation): string {
-  return JSON.stringify([
-    data.source,
-    data.network,
-    data.walletBuild,
-    data.status,
-    data.amountZatoshi ?? null,
-    data.memoText ?? null,
-    data.memoBase64url ?? null,
-    data.memoEncoding ?? null,
-    data.blockHeight ?? null,
-    data.confirmations ?? null,
-    data.txid ?? null,
-    data.matchCount ?? null,
-  ]);
+function padded(bytes: Uint8Array) {
+  const field = new Uint8Array(512);
+  field.set(bytes);
+  return field;
 }
 
-export function outcome(status: VerdictStatus, codes: VerdictCode[]): Verdict {
+// Fingerprint exactly the representation being compared. ZIP-302 text drops terminal NULs.
+// A non-text field (including 0xF6) never becomes an empty string.
+function comparable(bytes: Uint8Array, raw: boolean) {
+  if (raw) return padded(bytes);
+  const { text } = classifyMemo(bytes);
+  return text === undefined ? bytes : utf8.encode(text);
+}
+
+function initial(code?: VerdictCode): Verdict {
   return {
-    status,
-    codes,
-    amountDiff: codes.includes('AMOUNT_MISMATCH'),
-    memoDiff: codes.includes('MEMO_MISMATCH'),
+    status: 'PENDING',
+    payload: 'NOT_COMPARED',
+    binding: 'UNBOUND',
+    inclusion: 'UNKNOWN',
+    rawBytes: 'NOT_COMPARED',
+    displayText: 'NOT_COMPARED',
+    codes: code ? [code] : [],
+    notices: [],
+    amountDiff: false,
+    memoDiff: false,
   };
+}
+
+function compareFields(
+  request: Pick<RequestEvidence, 'amountZatoshi' | 'memo'>,
+  data: Observation,
+  v: Verdict,
+) {
+  const observed = observationMemoBytes(data);
+  const raw = data.memo?.encoding === 'ZIP302_FIELD';
+  const expected = comparable(request.memo, raw);
+  const actual = observed && comparable(observed, raw);
+  // An amount alone cannot correlate a CSV row to this request.
+  if (
+    data.source === 'CSV_HINT' &&
+    (data.reason === 'AMOUNT_ONLY_CANDIDATE' || (actual && !sameBytes(expected, actual)))
+  ) {
+    v.codes.push('AMOUNT_ONLY_CANDIDATE');
+    return;
+  }
+  if (data.amountZatoshi === null) v.codes.push('AMOUNT_MISSING');
+  else if (BigInt(data.amountZatoshi) !== request.amountZatoshi) {
+    v.amountDiff = true;
+    v.codes.push('AMOUNT_MISMATCH');
+  }
+  if (!observed || !actual) {
+    v.codes.push('MEMO_MISSING');
+    return;
+  }
+  const a = classifyMemo(request.memo),
+    b = classifyMemo(observed);
+  if (a.kind === 'TEXT' && b.kind === 'TEXT')
+    v.displayText = a.text === b.text ? 'DISPLAY_TEXT_MATCH' : 'DISPLAY_TEXT_MISMATCH';
+  v.memoDiff = !sameBytes(expected, actual);
+  if (raw) v.rawBytes = v.memoDiff ? 'RAW_BYTES_MISMATCH' : 'RAW_BYTES_MATCH';
+  if (v.memoDiff)
+    v.codes.push(
+      'MEMO_MISMATCH',
+      ...memoDiagnostics(comparable(request.memo, false), comparable(observed, false)),
+    );
+  if (data.amountZatoshi !== null)
+    v.payload = v.memoDiff || v.amountDiff ? 'PAYLOAD_MISMATCH' : 'PAYLOAD_MATCH';
+}
+
+function assessChain(data: Observation, v: Verdict) {
+  const chain = data.chain;
+  if (data.reason === 'BLOCK_CHANGED' || data.reason === 'CONFIRMATION_REGRESSED') {
+    v.codes.push(data.reason);
+    v.inclusion = 'REGRESSED';
+    return;
+  }
+  if (
+    data.reason === 'PRE_NU8' ||
+    data.reason === 'BRANCH_MISMATCH' ||
+    data.reason === 'NO_CONFIRMATION_METADATA'
+  ) {
+    v.codes.push(data.reason);
+    return;
+  }
+  if (
+    chain &&
+    (chain.tip_height < NU8_HEIGHT || (chain.block_height !== null && chain.block_height < NU8_HEIGHT))
+  ) {
+    v.codes.push('PRE_NU8');
+    return;
+  }
+  if (chain && chain.consensus_branch_id !== NU8_BRANCH) {
+    v.codes.push('BRANCH_MISMATCH');
+    return;
+  }
+  if (data.status === 'PENDING' || chain?.confirmations === 0) {
+    v.inclusion = 'PENDING';
+    v.codes.push(chain?.confirmations === 0 ? 'ZERO_CONFIRMATIONS' : 'UNCONFIRMED');
+    return;
+  }
+  if (
+    !chain ||
+    chain.block_height === null ||
+    !chain.block_hash ||
+    !data.txid ||
+    data.source === 'CSV_HINT'
+  ) {
+    v.codes.push('NO_CONFIRMATION_METADATA');
+    return;
+  }
+  if (
+    chain.confirmations !== chain.tip_height - chain.block_height + 1 ||
+    (chain.block_height === chain.tip_height) !== (chain.block_hash === chain.tip_hash)
+  ) {
+    v.codes.push('INCONSISTENT_CHAIN');
+    return;
+  }
+  if (data.source !== 'SIMULATED' && !data.status)
+    v.inclusion = chain.proof_source === 'VALIDATING_NODE' ? 'CONFIRMED' : 'SERVER_REPORTED';
+}
+
+function outputKey(data: Observation) {
+  if (!data.txid || !data.output || data.source === 'CSV_HINT' || data.source === 'SIMULATED') return null;
+  return [data.network, data.txid, data.output.pool, data.output.output_index].join(':');
+}
+
+type Entry = { data: Observation; verdict: Verdict };
+/** Keep history within a single request session. Unbound hints never replace bound outputs. */
+export type ReconciliationHistory = Map<string, Entry>;
+
+function compareHistory(data: Observation, v: Verdict, prior: Entry) {
+  const old = prior.data;
+  if (JSON.stringify(data) === JSON.stringify(old)) {
+    v.notices.push('DUPLICATE_OBSERVATION');
+    if (prior.verdict.inclusion === 'REGRESSED') {
+      v.inclusion = 'REGRESSED';
+      v.codes = [...prior.verdict.codes];
+      v.status = 'NEEDS_RECHECK';
+    } else if (v.status === 'MATCH' || v.status === 'MISMATCH') v.status = 'DUPLICATE';
+    return;
+  }
+  if (!outputKey(data) || outputKey(data) !== outputKey(old)) return;
+  const a = old.chain,
+    b = data.chain;
+  const changed =
+    a?.block_hash && b?.block_hash && (a.block_hash !== b.block_hash || a.block_height !== b.block_height);
+  if (v.inclusion === 'REGRESSED') return;
+  if (changed) {
+    v.codes.unshift('BLOCK_CHANGED');
+  } else if (
+    (prior.verdict.inclusion === 'CONFIRMED' &&
+      (v.inclusion !== 'CONFIRMED' || (a && b && b.confirmations < a.confirmations))) ||
+    (prior.verdict.inclusion === 'REGRESSED' && v.inclusion === 'PENDING')
+  ) {
+    v.codes.unshift('CONFIRMATION_REGRESSED');
+  } else if (
+    prior.verdict.inclusion === 'CONFIRMED' &&
+    ((old.amountZatoshi !== null &&
+      data.amountZatoshi !== null &&
+      old.amountZatoshi !== data.amountZatoshi) ||
+      (old.memo &&
+        data.memo &&
+        old.memo.encoding === data.memo.encoding &&
+        JSON.stringify(old.memo) !== JSON.stringify(data.memo)))
+  ) {
+    v.codes.unshift('OBSERVATION_CHANGED');
+  } else return;
+  v.inclusion = 'REGRESSED';
+  v.status = 'NEEDS_RECHECK';
 }
 
 export function reconcile(
   request: RequestEvidence | null,
   observation: Observation | null,
-  previous?: Observation | null,
+  previous?: Observation | ReconciliationHistory | null,
 ): Verdict {
   if (
-    !request ||
-    !request.address ||
+    !request?.address ||
     typeof request.amountZatoshi !== 'bigint' ||
     request.amountZatoshi <= 0n ||
     request.amountZatoshi > maxAmount ||
     !(request.memo instanceof Uint8Array) ||
     request.memo.length > 512
   )
-    return outcome('PENDING', ['REQUEST_INVALID']);
+    return initial('REQUEST_INVALID');
   return comparePayload(request, observation, previous);
 }
 
 export function comparePayload(
   request: Pick<RequestEvidence, 'amountZatoshi' | 'memo'>,
   observation: Observation | null,
-  previous?: Observation | null,
+  previous?: Observation | ReconciliationHistory | null,
 ): Verdict {
-  if (!observation) return outcome('PENDING', ['NO_OBSERVATION']);
+  if (!observation) return initial('NO_OBSERVATION');
   const data = parseObservation(observation);
-  if (data.blockHeight !== undefined && data.blockHeight < NU8_HEIGHT)
-    return outcome('NEEDS_RECHECK', ['PRE_NU8']);
-  const prior = previous ? parseObservation(previous) : null;
-  const sameTx = prior?.txid !== undefined && data.txid === prior.txid;
-  if (sameTx && prior?.status === 'CONFIRMED') {
-    if (
-      data.status !== 'CONFIRMED' ||
-      data.confirmations === 0 ||
-      (prior.confirmations !== undefined &&
-        data.confirmations !== undefined &&
-        data.confirmations < prior.confirmations)
-    ) {
-      return outcome('NEEDS_RECHECK', ['CONFIRMATION_REGRESSED']);
-    }
-    if (
-      prior.blockHeight !== undefined &&
-      data.blockHeight !== undefined &&
-      data.blockHeight !== prior.blockHeight
-    ) {
-      return outcome('NEEDS_RECHECK', ['BLOCK_CHANGED']);
-    }
-    if (
-      prior.amountZatoshi !== undefined &&
-      data.amountZatoshi !== undefined &&
-      data.amountZatoshi !== prior.amountZatoshi
-    ) {
-      return outcome('NEEDS_RECHECK', ['OBSERVATION_CHANGED']);
-    }
-    const oldMemo = observationMemoBytes(prior);
-    const newMemo = observationMemoBytes(data);
-    if (oldMemo && newMemo && !sameBytes(oldMemo, newMemo))
-      return outcome('NEEDS_RECHECK', ['OBSERVATION_CHANGED']);
+  const v = initial();
+  const key = outputKey(data);
+  if (data.reason === 'AMBIGUOUS_CSV_MATCH' || (data.matchCount ?? 1) > 1) {
+    v.binding = 'AMBIGUOUS';
+    v.status = 'DUPLICATE';
+    v.codes.push(data.source === 'CSV_HINT' ? 'AMBIGUOUS_CSV_MATCH' : 'DUPLICATE_CANDIDATES');
+    return v;
   }
-  // Some watcher exports set NEEDS_RECHECK when their candidate selection is ambiguous.
-  if ((data.matchCount ?? 0) > 1) return outcome('DUPLICATE', ['DUPLICATE_CANDIDATES']);
-  if (data.source === 'LOCAL_WATCHER' && data.reason === 'CSV_MEMO_UNAVAILABLE') {
-    return outcome(data.status === 'PENDING' ? 'PENDING' : 'NEEDS_RECHECK', ['CSV_MEMO_UNAVAILABLE']);
+  if (
+    data.reason &&
+    [
+      'GET_INFO_FAILED',
+      'TESTNET_NU8_NOT_OBSERVED',
+      'SYNC_FAILED',
+      'ENHANCE_FAILED',
+      'LIST_TX_FAILED',
+      'CSV_UNSUPPORTED',
+      'CSV_MEMO_UNAVAILABLE',
+    ].includes(data.reason)
+  ) {
+    v.codes.push(data.reason);
+    v.status = data.status === 'PENDING' ? 'PENDING' : 'NEEDS_RECHECK';
+    if (v.status === 'PENDING') v.inclusion = 'PENDING';
+    return v;
   }
-  if (data.status === 'NEEDS_RECHECK') return outcome('NEEDS_RECHECK', ['RECHECK_REQUESTED']);
-  if (prior && evidenceKey(data) === evidenceKey(prior))
-    return outcome('DUPLICATE', ['DUPLICATE_OBSERVATION']);
-  if (data.status === 'PENDING') return outcome('PENDING', ['UNCONFIRMED']);
-  if (data.confirmations === 0) return outcome('NEEDS_RECHECK', ['ZERO_CONFIRMATIONS']);
-  if (data.matchCount === 0) return outcome('NEEDS_RECHECK', ['NO_MATCHING_OUTPUT']);
+  if (data.matchCount === 0 || data.reason === 'NO_MATCHING_OUTPUT') {
+    v.inclusion = 'PENDING';
+    v.codes.push('NO_MATCHING_OUTPUT');
+    return v;
+  }
+  if (key) v.binding = 'BOUND';
+  compareFields(request, data, v);
+  assessChain(data, v);
+  if (data.status === 'NEEDS_RECHECK' && !data.reason && !v.codes.length) v.codes.push('RECHECK_REQUESTED');
+  if (v.inclusion === 'PENDING') v.status = 'PENDING';
+  else if (
+    v.payload === 'NOT_COMPARED' ||
+    data.status === 'NEEDS_RECHECK' ||
+    (data.source !== 'SIMULATED' && (v.binding !== 'BOUND' || v.inclusion !== 'CONFIRMED'))
+  )
+    v.status = 'NEEDS_RECHECK';
+  else v.status = v.payload === 'PAYLOAD_MATCH' ? 'MATCH' : 'MISMATCH';
 
-  const codes: VerdictCode[] = [];
-  if (data.amountZatoshi === undefined) codes.push('AMOUNT_MISSING');
-  else if (BigInt(data.amountZatoshi) !== request.amountZatoshi) codes.push('AMOUNT_MISMATCH');
-  const memo = observationMemoBytes(data);
-  if (memo === undefined) codes.push('MEMO_MISSING');
-  else if (!sameBytes(request.memo, memo)) codes.push('MEMO_MISMATCH', ...memoDiagnostics(request.memo, memo));
-  if (data.blockHeight === undefined || data.confirmations === undefined)
-    codes.push('NO_CONFIRMATION_METADATA');
-  if (codes.includes('AMOUNT_MISSING') || codes.includes('MEMO_MISSING'))
-    return outcome('NEEDS_RECHECK', codes);
-  if (codes.includes('AMOUNT_MISMATCH') || codes.includes('MEMO_MISMATCH')) return outcome('MISMATCH', codes);
-  return outcome('MATCH', codes);
+  const slot = key ?? 'unbound';
+  if (previous instanceof Map) {
+    const prior = previous.get(slot);
+    if (prior) compareHistory(data, v, prior);
+    previous.set(slot, { data, verdict: v });
+  } else if (previous) {
+    const prior = parseObservation(previous);
+    compareHistory(data, v, { data: prior, verdict: comparePayload(request, prior) });
+  }
+  return v;
 }
 
 // Public wallet and tool names. "zingo-pc", "Zingo PC" and "zingo pc" are the same product.
@@ -410,22 +387,23 @@ export const REDACTED_FIELDS = [
   'Full transaction ID',
   'Raw memo / wallet text',
   'Exact amounts',
+  'Chain coordinates',
   'Free-text watcher notes',
 ] as const;
 
 export type RedactedReport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   kind: 'MEMO_RELAY_REDACTED_REPORT';
   network: 'TESTNET';
   verdict: Verdict;
   senderWalletBuild: string | null;
   observation: {
-    source: ObservationSource;
+    source: ObservationSource | 'RECORDED_TESTNET';
     walletBuild: string | null;
-    status: ObservationStatus;
-    blockHeight: number | null;
-    confirmations: number | null;
-    memoEncoding: Observation['memoEncoding'] | null;
+    epoch: 'NU8' | 'PRE_NU8' | 'UNKNOWN';
+    branch: 'NU8' | 'OTHER' | 'UNKNOWN';
+    confirmationTier: Verdict['inclusion'];
+    memoEncoding: NonNullable<Observation['memo']>['encoding'] | null;
   } | null;
   fingerprints: {
     receiver: string | null;
@@ -464,71 +442,75 @@ export async function redactComparison(
   const data = observation ? parseObservation(observation) : null;
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(32));
   const observedMemo = data ? observationMemoBytes(data) : undefined;
+  const raw = data?.memo?.encoding === 'ZIP302_FIELD';
+  const chain = data?.chain;
+  const height = chain?.block_height ?? chain?.tip_height;
   const sensitive = [
     request.address ?? '',
-    new TextDecoder().decode(request.memo),
-    observedMemo ? new TextDecoder().decode(observedMemo) : '',
-    data?.memoText ?? '',
-    data?.memoBase64url ?? '',
+    decoderText(request.memo),
+    observedMemo ? decoderText(observedMemo) : '',
+    data?.memo?.encoding === 'ZIP302_FIELD' ? data.memo.base64url : '',
     data?.txid ?? '',
+    data?.output?.recipient_account_ref ?? '',
     request.amountZatoshi.toString(),
     data?.amountZatoshi ?? '',
+    String(chain?.block_height ?? ''),
+    String(chain?.tip_height ?? ''),
+    String(chain?.confirmations ?? ''),
   ];
   const [receiver, requestMemo, observationMemo, txid] = await Promise.all([
     request.address ? fingerprint(salt, 'receiver', utf8.encode(request.address)) : null,
-    fingerprint(salt, 'memo', request.memo),
-    observedMemo ? fingerprint(salt, 'memo', observedMemo) : Promise.resolve(null),
-    data?.txid ? fingerprint(salt, 'txid', utf8.encode(data.txid)) : Promise.resolve(null),
+    fingerprint(salt, 'memo', comparable(request.memo, raw)),
+    observedMemo ? fingerprint(salt, 'memo', comparable(observedMemo, raw)) : null,
+    data?.txid ? fingerprint(salt, 'txid', utf8.encode(data.txid)) : null,
   ]);
-  const verdictCodes: readonly VerdictCode[] = [
-    'REQUEST_INVALID',
-    'NO_OBSERVATION',
-    'UNCONFIRMED',
-    'RECHECK_REQUESTED',
-    'PRE_NU8',
-    'NO_CONFIRMATION_METADATA',
-    'AMOUNT_MISSING',
-    'MEMO_MISSING',
-    'CSV_MEMO_UNAVAILABLE',
-    'AMOUNT_MISMATCH',
-    'MEMO_MISMATCH',
-    ...MEMO_DIAGNOSTICS,
-    'DUPLICATE_CANDIDATES',
-    'DUPLICATE_OBSERVATION',
-    'CONFIRMATION_REGRESSED',
-    'ZERO_CONFIRMATIONS',
-    'NO_MATCHING_OUTPUT',
-    'BLOCK_CHANGED',
-    'OBSERVATION_CHANGED',
-  ];
-  const verdictStatuses: readonly VerdictStatus[] = [
-    'MATCH',
-    'MISMATCH',
-    'DUPLICATE',
-    'PENDING',
-    'NEEDS_RECHECK',
-  ];
-  if (!verdictStatuses.includes(verdict.status)) throw new Error('Invalid verdict');
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'MEMO_RELAY_REDACTED_REPORT',
     network: 'TESTNET',
-    verdict: outcome(
-      verdict.status,
-      verdict.codes.filter((value) => verdictCodes.includes(value)),
-    ),
+    verdict: publicVerdict(verdict),
     senderWalletBuild: walletVersion(request.walletBuild, sensitive),
     observation: data
       ? {
           source: data.source,
           walletBuild: walletVersion(data.walletBuild, sensitive),
-          status: data.status,
-          blockHeight: data.blockHeight ?? null,
-          confirmations: data.confirmations ?? null,
-          memoEncoding: data.memoEncoding ?? null,
+          epoch: height === undefined ? 'UNKNOWN' : height < NU8_HEIGHT ? 'PRE_NU8' : 'NU8',
+          branch: !chain ? 'UNKNOWN' : chain.consensus_branch_id === NU8_BRANCH ? 'NU8' : 'OTHER',
+          confirmationTier: verdict.inclusion,
+          memoEncoding: data.memo?.encoding ?? null,
         }
       : null,
     fingerprints: { receiver, requestMemo, observationMemo, txid },
     fingerprintScope: 'PER_EXPORT_SALTED_SHA256',
+  };
+}
+
+function decoderText(bytes: Uint8Array) {
+  return new TextDecoder().decode(bytes).replace(/\0+$/, '');
+}
+
+export function publicVerdict(v: Verdict): Verdict {
+  const { status, payload, binding, inclusion, rawBytes, displayText } = v;
+  if (
+    !['MATCH', 'MISMATCH', 'DUPLICATE', 'PENDING', 'NEEDS_RECHECK'].includes(status) ||
+    !['PAYLOAD_MATCH', 'PAYLOAD_MISMATCH', 'NOT_COMPARED'].includes(payload) ||
+    !['UNBOUND', 'BOUND', 'AMBIGUOUS'].includes(binding) ||
+    !['UNKNOWN', 'PENDING', 'SERVER_REPORTED', 'CONFIRMED', 'REGRESSED'].includes(inclusion) ||
+    !['RAW_BYTES_MATCH', 'RAW_BYTES_MISMATCH', 'NOT_COMPARED'].includes(rawBytes) ||
+    !['DISPLAY_TEXT_MATCH', 'DISPLAY_TEXT_MISMATCH', 'NOT_COMPARED'].includes(displayText)
+  )
+    throw new Error('Invalid verdict');
+  const codes = v.codes.filter((code) => CODES.includes(code));
+  return {
+    status,
+    payload,
+    binding,
+    inclusion,
+    rawBytes,
+    displayText,
+    codes,
+    notices: v.notices.filter((notice) => notice === 'DUPLICATE_OBSERVATION'),
+    amountDiff: codes.includes('AMOUNT_MISMATCH'),
+    memoDiff: codes.includes('MEMO_MISMATCH'),
   };
 }

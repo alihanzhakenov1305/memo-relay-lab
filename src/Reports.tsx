@@ -3,6 +3,8 @@ import {
   downloadText,
   githubIssue,
   matrixMarkdown,
+  matrixChain,
+  matrixResult,
   matrixRow,
   replayReport,
   type MatrixRow,
@@ -165,13 +167,11 @@ export function Matrix({ rows, clear }: { rows: MatrixRow[]; clear: () => void }
             <table>
               <thead>
                 <tr>
-                  {['Wallet build', 'Provenance mode', 'Verdict', 'Mismatch code', 'Block height'].map(
-                    (h) => (
-                      <th scope="col" key={h}>
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  {['Wallet build', 'Provenance mode', 'Verdict', 'Reasons', 'Chain'].map((h) => (
+                    <th scope="col" key={h}>
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -179,9 +179,9 @@ export function Matrix({ rows, clear }: { rows: MatrixRow[]; clear: () => void }
                   <tr key={i}>
                     <th scope="row">{r.walletBuild ?? 'Withheld'}</th>
                     <td>{r.source}</td>
-                    <td className={r.verdict === 'MISMATCH' ? 'error' : ''}>{r.verdict}</td>
-                    <td>{r.mismatchCode ?? '—'}</td>
-                    <td>{r.blockHeight ?? 'Unknown'}</td>
+                    <td className={r.verdict === 'MISMATCH' ? 'error' : ''}>{matrixResult(r)}</td>
+                    <td>{[r.mismatchCode, ...r.notices].filter(Boolean).join(', ') || '—'}</td>
+                    <td>{matrixChain(r)}</td>
                   </tr>
                 ))}
               </tbody>

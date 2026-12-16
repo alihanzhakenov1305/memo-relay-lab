@@ -1,5 +1,6 @@
 // Node 24, shared guard in src/guard.ts, no npm dependencies. Read-only wallet commands; never signs or broadcasts.
 import { addressPattern, looksPrivate, safeCode } from '../src/guard.ts';
+import { comparePayload, NU8_HEIGHT, NU8_BRANCH } from '../src/reconcile.ts';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { rename, unlink, writeFile } from 'node:fs/promises';
@@ -10,7 +11,6 @@ import { promisify } from 'node:util';
 const HEADER = 'Date,Action,Symbol,Volume,Currency,Account,Total,Price,Fee,FeeCurrency,Memo';
 const MAX_ZAT = 2_100_000_000_000_000n;
 const MAX_OUTPUT = 8 * 1024 * 1024;
-const ACTIVATION_HEIGHT = 4726000;
 const MINED_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{2}:\d{2}(?::\d{2})?$/;
 const runFile = promisify(execFile);
 
@@ -22,7 +22,7 @@ Usage:
 Options:
   --out observation.json   Private local artifact (default: observation.json)
   --server zecrocks        Server accepted by zcash-devtool (default: zecrocks)
-  --allow-amount-only      Use a unique amount-only candidate when no memo matches.
+  --allow-amount-only      Report a unique amount-only hint without comparing its memo.
                            Use only on an isolated B wallet; may be unrelated.
   --help                  Show this text
 
@@ -92,47 +92,61 @@ export function parseWalletCsv(csv) {
 }
 
 const base = (walletBuild) => ({
-  schemaVersion: 1,
-  source: 'LOCAL_WATCHER',
+  schemaVersion: 2,
+  source: 'CSV_HINT',
   network: 'TESTNET',
   walletBuild,
+  txid: null,
+  output: null,
+  chain: null,
+  amountZatoshi: null,
+  memo: null,
+  payload: 'NOT_COMPARED',
+  binding: 'UNBOUND',
+  inclusion: 'UNKNOWN',
 });
+
 export function observeRows(rows, { amountZatoshi, memoText, walletBuild, allowAmountOnly = false }) {
-  const received = rows.filter((row) => row.action === 'RECEIVE');
-  const exact = received.filter((row) => row.amountZatoshi === amountZatoshi && row.memoText === memoText);
-  const memo = received.filter((row) => row.memoText === memoText);
-  const amount = allowAmountOnly ? received.filter((row) => row.amountZatoshi === amountZatoshi) : [];
-  const [candidates, reason] = exact.length
-    ? [exact, 'EXACT_CSV_OUTPUT']
-    : memo.length
-      ? [memo, 'MEMO_CANDIDATE']
-      : [amount, 'AMOUNT_ONLY_CANDIDATE'];
   const initial = base(walletBuild);
-  if (!candidates.length) return { ...initial, status: 'PENDING', matchCount: 0, reason: 'NO_CSV_CANDIDATE' };
-  if (!exact.length && candidates.length > 1) {
-    return { ...initial, status: 'NEEDS_RECHECK', reason: 'AMBIGUOUS_CSV_CANDIDATES' };
+  const received = rows.filter((row) => row.action === 'RECEIVE');
+  const memo = received.filter((row) => row.memoText === memoText);
+  // Count all memo hits before inspecting amounts or mined dates.
+  const candidates =
+    memo.length || !allowAmountOnly ? memo : received.filter((row) => row.amountZatoshi === amountZatoshi);
+  const matchCount = candidates.length;
+  if (!matchCount) {
+    return { ...initial, status: 'PENDING', inclusion: 'PENDING', matchCount, reason: 'NO_MATCHING_OUTPUT' };
   }
-  const row = candidates.find((candidate) => candidate.mined) ?? candidates[0];
-  // list-tx prints an identical blank cell for missing, empty, future and
-  // arbitrary memos. Whitespace, in contrast, is actual wallet text.
-  if (row.memoText === '') {
+  if (matchCount > 1) {
     return {
       ...initial,
-      status: row.mined ? 'NEEDS_RECHECK' : 'PENDING',
-      amountZatoshi: row.amountZatoshi,
-      matchCount: candidates.length,
-      reason: 'CSV_MEMO_UNAVAILABLE',
+      status: 'NEEDS_RECHECK',
+      binding: 'AMBIGUOUS',
+      matchCount,
+      reason: 'AMBIGUOUS_CSV_MATCH',
     };
   }
-  return {
+  const [row] = candidates;
+  const hint = {
     ...initial,
-    status: row.mined ? 'CONFIRMED' : 'PENDING',
+    matchCount,
     amountZatoshi: row.amountZatoshi,
-    memoText: row.memoText,
-    memoEncoding: 'WALLET_TEXT',
-    matchCount: candidates.length,
-    reason,
+    status: row.mined ? 'NEEDS_RECHECK' : 'PENDING',
+    inclusion: row.mined ? 'UNKNOWN' : 'PENDING',
   };
+  // Do not copy an unrelated payment's memo into the private file.
+  if (!row.memoText) return { ...hint, reason: 'CSV_MEMO_UNAVAILABLE' };
+  if (!memo.length) return { ...hint, reason: 'AMOUNT_ONLY_CANDIDATE' };
+  hint.memo = { encoding: 'WALLET_TEXT', text: row.memoText };
+  hint.reason = row.amountZatoshi === amountZatoshi ? 'EXACT_CSV_OUTPUT' : 'MEMO_CANDIDATE';
+  hint.payload = comparePayload(
+    {
+      amountZatoshi: BigInt(amountZatoshi),
+      memo: new TextEncoder().encode(memoText),
+    },
+    hint,
+  ).payload;
+  return hint;
 }
 
 export async function collectObservation(options, run = execute) {
@@ -145,12 +159,11 @@ export async function collectObservation(options, run = execute) {
   } catch {
     return failure('GET_INFO_FAILED');
   }
-  if (
-    info?.chain_name !== 'test' ||
-    !Number.isSafeInteger(info?.chain_tip_height) ||
-    info.chain_tip_height < ACTIVATION_HEIGHT
-  )
+  if (info?.chain_name !== 'test' || !Number.isSafeInteger(info?.chain_tip_height))
     return failure('TESTNET_NU8_NOT_OBSERVED');
+  if (info.chain_tip_height < NU8_HEIGHT) return failure('PRE_NU8');
+  if (info.consensus_branch_id != null && String(info.consensus_branch_id).toLowerCase() !== NU8_BRANCH)
+    return failure('BRANCH_MISMATCH');
   try {
     await invoke('sync', '-s', server);
   } catch {
@@ -253,7 +266,7 @@ async function main(argv) {
     return 0;
   }
   const observation = await collectObservation(options);
-  if (looksPrivate(observation.memoText ?? '')) {
+  if (looksPrivate(observation.memo?.text ?? '')) {
     console.error('Privacy guard blocked the observation.');
     return 2;
   }
@@ -271,7 +284,7 @@ async function main(argv) {
     return 2;
   }
   console.log('Observation written (' + observation.status + ').');
-  return observation.status === 'NEEDS_RECHECK' ? 1 : 0;
+  return observation.status === 'NEEDS_RECHECK' && observation.payload === 'NOT_COMPARED' ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
