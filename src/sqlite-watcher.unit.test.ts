@@ -271,7 +271,8 @@ describe('SQLite watcher CLI', () => {
     expect(readFileSync(out, 'utf8')).toBe('previous');
   });
 
-  if (spawnSync('sqlite3', ['-version']).status === 0) {
+  // Both GitHub workflows require the CLI. Never drop this test from the CI suite.
+  if (process.env.GITHUB_ACTIONS === 'true' || spawnSync('sqlite3', ['-version']).status === 0) {
     it('reads a real SQLite database in read-only mode and reproduces the JSON result', () => {
       const db = join(dir, 'wallet B.sqlite');
       execFileSync('sqlite3', [
