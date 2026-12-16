@@ -8,6 +8,8 @@ It runs entirely in your browser. There is no server, no account and no tracking
 
 [![CI](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml) · [MIT license](LICENSE) · [NU8 ecosystem matrix](docs/nu8-ecosystem-matrix.md) · [Watcher audit](docs/watcher-nu8-audit.md)
 
+**Live Demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) — runs 100% client-side in your browser with zero external network requests after load.
+
 **Evidence status: LIVE TESTNET NU8 VERIFIED (`NEEDS_RECHECK`) + SIMULATED DEMOS.** The shipped examples and screenshots remain synthetic, while the [live verification and compatibility matrix](#live-verification-and-compatibility-matrix) records a completed real A-to-B Testnet NU8 transfer verified via the read-only `zcash_client_sqlite` watcher (`LOCAL_WALLET_DB`, `SERVER_REPORTED`).
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
@@ -209,7 +211,7 @@ Watcher tests use synthetic CSV, mock executables and portable JSON rows. One ad
 ## 8. Demo
 
 - **Video (≤ 3 min):** [FILL_DEMO_VIDEO_LINK]
-- **Live demo:** [FILL_LIVE_DEMO_URL] (static `dist/` with the same headers as `npm run preview`)
+- **Live demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) (GitHub Pages static `dist/`, 100% client-side with zero external network requests; use `npm run preview` locally or Cloudflare Pages / Netlify for `dist/_headers` HTTP headers)
 - **Screenshots:** [Simulated mismatch](screenshots/v2-mismatch.png) · [Simulated match](screenshots/v2-match.png) · [ZIP-321 inspector](screenshots/v2-inspector.png) · [Stress pack](screenshots/v2-stress-pack.png)
 
 ### Attribution

@@ -16,6 +16,7 @@ const observation = {
   memo: display('MRL-12-A-B XYZ '),
   txid: 'ab'.repeat(32),
 };
+const base = process.env.GITHUB_ACTIONS === 'true' ? '/memo-relay-lab/' : '/';
 const unexpected = new WeakMap();
 const button = (page, name) => page.getByRole('button', { name });
 test.beforeEach(async ({ page, context }) => {
@@ -25,13 +26,15 @@ test.beforeEach(async ({ page, context }) => {
   page.on('websocket', () => violations.push('socket'));
   await context.route('**/*', async (route) => {
     const r = route.request(),
-      url = new URL(r.url());
+      url = new URL(r.url()),
+      assetPath = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : null;
     if (
       url.origin !== 'http://127.0.0.1:4178' ||
       url.search ||
       r.method() !== 'GET' ||
       r.postData() ||
-      !/^\/(?:assets\/[a-z0-9_.-]+\.(?:css|js|wasm|woff2)|favicon\.ico)?$/i.test(url.pathname)
+      (url.pathname !== '/favicon.ico' &&
+        (assetPath === null || !/^(?:assets\/[a-z0-9_.-]+\.(?:css|js|wasm|woff2))?$/i.test(assetPath)))
     ) {
       violations.push('unexpected request');
       return route.abort();
@@ -39,7 +42,7 @@ test.beforeEach(async ({ page, context }) => {
     return route.continue();
   });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/');
+  await page.goto(base);
   await button(page, 'Demo Pass').click();
 });
 test.afterEach(async ({ page }) => {

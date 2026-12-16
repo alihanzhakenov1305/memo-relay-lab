@@ -12,7 +12,9 @@ const headers = {
 };
 
 const recording = new URL('./fixtures/recorded-testnet.json', import.meta.url);
+const base = process.env.GITHUB_ACTIONS === 'true' ? '/memo-relay-lab/' : '/';
 export default defineConfig({
+  base,
   plugins: [
     {
       name: 'redacted-recording',
@@ -34,7 +36,7 @@ export default defineConfig({
       transformIndexHtml: {
         order: 'post',
         handler(html) {
-          return html.replace('<script type="module" src="/@vite/client"></script>', '');
+          return html.replace(`<script type="module" src="${base}@vite/client"></script>`, '');
         },
       },
     },

@@ -6,11 +6,12 @@ const vectors = JSON.parse(await readFile(new URL('../fixtures/zip321.json', imp
 const U = vectors.addresses.U;
 const D01 = vectors.derived.find((x) => x.id === 'D01').uri;
 const origin = 'http://127.0.0.1:4178';
+const base = process.env.GITHUB_ACTIONS === 'true' ? '/memo-relay-lab/' : '/';
 const demoMemo = 'MRL-20261212-A-B';
 
 test('production preview: WASM decodes U, QR is local, and pass is visibly simulated', async ({ page }) => {
   const wasmResponse = page.waitForResponse((r) => r.url().endsWith('.wasm'));
-  const res = await page.goto('/');
+  const res = await page.goto(base);
   await page.getByRole('button', { name: 'Demo Pass' }).click();
   expect(res.ok()).toBe(true);
   const wasm = await wasmResponse;
@@ -55,7 +56,7 @@ test('production preview: WASM decodes U, QR is local, and pass is visibly simul
 });
 
 test('mismatch highlights the changed character and downloads only the redacted report', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(base);
   await page.getByRole('button', { name: 'Demo Pass' }).click();
   await page.getByRole('button', { name: /Simulated Mismatch/ }).click();
   await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
@@ -83,7 +84,7 @@ test('imports observation JSON offline, highlights exact amount, detects repeate
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto(base);
   await page.getByRole('button', { name: 'Demo Pass' }).click();
   await expect(page.getByTestId('verdict')).toHaveText('MATCH');
   await expect(page.getByRole('img', { name: 'Local ZIP-321 QR code' })).toBeVisible();
@@ -135,20 +136,22 @@ test('the complete UI flow attempts zero external requests or same-origin data s
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    const assetPath = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : null;
     requested.push(url.pathname);
     if (
       url.origin !== origin ||
       req.method() !== 'GET' ||
       req.postData() ||
       url.search ||
-      !/^\/$|^\/(?:assets\/[A-Za-z0-9_.-]+\.(?:js|css|wasm|woff2)|favicon\.ico)$/.test(url.pathname)
+      (url.pathname !== '/favicon.ico' &&
+        (assetPath === null || !/^(?:assets\/[A-Za-z0-9_.-]+\.(?:js|css|wasm|woff2))?$/.test(assetPath)))
     ) {
       unexpected.push({ url: req.url(), method: req.method() });
       return route.abort();
     }
     return route.continue();
   });
-  await page.goto('/');
+  await page.goto(base);
   await page.getByRole('button', { name: 'Demo Pass' }).click();
   await expect(page.getByTestId('verdict')).toHaveText('MATCH');
   await page.getByRole('button', { name: /Simulated Mismatch/ }).click();
