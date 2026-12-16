@@ -181,9 +181,13 @@ export function ObservationPanel(props: Props) {
               <span>{SOURCE[observation.source]}</span>
             </div>
             <dl className="metadata">
-              <div>
+              <div className="metadata-wide">
                 <dt>Wallet build</dt>
                 <dd>{observation.walletBuild}</dd>
+              </div>
+              <div className="metadata-wide">
+                <dt>Inclusion</dt>
+                <dd>{props.inclusion}</dd>
               </div>
               <div>
                 <dt>Block height</dt>
@@ -191,10 +195,6 @@ export function ObservationPanel(props: Props) {
                   {(observation.chain?.block_height ?? props.manualCounts?.height)?.toLocaleString('en-US') ??
                     'Not supplied'}
                 </dd>
-              </div>
-              <div>
-                <dt>Inclusion</dt>
-                <dd>{props.inclusion}</dd>
               </div>
               <div>
                 <dt>Confirmations</dt>

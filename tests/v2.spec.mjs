@@ -570,3 +570,31 @@ test('a rejected import locks a diagnostic replay until a fresh run', async ({ p
   expect(report.verdict.rawBytes).toBe('RAW_BYTES_MATCH');
   expect(report.verdict.codes).not.toContain('BLOCK_CHANGED');
 });
+
+for (const width of [1440, 320]) {
+  test('observation summary keeps status and build tokens intact at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 950 });
+    const input = await prepareLiveObservation(page);
+    await drop(page, {
+      ...input,
+      walletBuild: 'zcash-devtool@8e760fe8',
+      output: { ...input.output, pool: 'IRONWOOD' },
+      chain: { ...input.chain, proof_source: 'LIGHTWALLETD_ONLY' },
+    });
+    await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
+    const lines = await page.locator('.metadata dd').evaluateAll((els) =>
+      els.map((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return { text: el.textContent, lines: r.getClientRects().length };
+      }),
+    );
+    expect(lines).toEqual([
+      { text: 'zcash-devtool@8e760fe8', lines: 1 },
+      { text: 'SERVER_REPORTED', lines: 1 },
+      { text: '4,737,005', lines: 1 },
+      { text: '2', lines: 1 },
+    ]);
+    await fits(page);
+  });
+}

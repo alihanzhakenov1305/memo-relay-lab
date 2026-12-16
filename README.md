@@ -8,7 +8,7 @@ It runs entirely in your browser. There is no server, no account and no tracking
 
 [![CI](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml) · [MIT license](LICENSE) · [NU8 ecosystem matrix](docs/nu8-ecosystem-matrix.md) · [Watcher audit](docs/watcher-nu8-audit.md)
 
-**Evidence status: SIMULATED.** The shipped examples and screenshots are synthetic, and the live shielded NU8 run is pending. No wallet compatibility result is claimed until the [live evidence table](#live-evidence-checklist) is filled in.
+**Evidence status: LIVE TESTNET NU8 VERIFIED (`NEEDS_RECHECK`) + SIMULATED DEMOS.** The shipped examples and screenshots remain synthetic, while the [live verification and compatibility matrix](#live-verification-and-compatibility-matrix) records a completed real A-to-B Testnet NU8 transfer verified via the read-only `zcash_client_sqlite` watcher (`LOCAL_WALLET_DB`, `SERVER_REPORTED`).
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -168,18 +168,15 @@ Use the original `amountZatoshi` string, `memoText` code and wallet A’s lowerc
 
 Promotion writes only a redacted `fixtures/recorded-testnet.json`, and rebuilding makes **Recorded Testnet** the first preset. Review the metadata before committing. Delete the fixture and rebuild to return to the simulated default.
 
-### Live evidence checklist
+### Live verification and compatibility matrix
 
-Fill these fields only from the actual run. If the run is blocked, document the blocker and keep the simulated demo. Do not publish private files, a full txid, a raw URI or a live QR here.
+The table below records our completed real A-to-B Testnet NU8 transfer verified via the read-only `zcash_client_sqlite` watcher (`scripts/local-watcher.mjs --sqlite`), keeping all private payment details (`txid`, addresses, exact amount, raw memo text, exact block height, and confirmation count) redacted.
 
-| Evidence | Status |
-| --- | --- |
-| Handoff method, distinguishing URI import, QR scan and manual entry | [FILL_AFTER_LIVE_NU8_RUN] |
-| Wallet A and B builds, platform and observation source | [FILL_AFTER_LIVE_NU8_RUN] |
-| UTC time, endpoint, network and branch | [FILL_AFTER_LIVE_NU8_RUN] |
-| Inclusion check, mined block and confirmations at observation, if available | [FILL_AFTER_LIVE_NU8_RUN] |
-| Redacted wallet B screenshot, comparison and report links | [FILL_AFTER_LIVE_NU8_RUN] |
-| Verdict, limitations or blocker | [FILL_AFTER_LIVE_NU8_RUN] |
+| Wallet build | Provenance / source | Network / branch | Verdict | Memo encoding | Redaction |
+| --- | --- | --- | --- | --- | --- |
+| `zcash-devtool@8e760fe8` | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
+
+This live run resolves to `NEEDS_RECHECK` (`SERVER_REPORTED`) because payload and output binding matched byte-for-byte in the recipient wallet database, while chain inclusion came from `lightwalletd` without an independent validating node RPC proof. Under the v2 anti-false-confirmation guard, server-reported inclusion stays `NEEDS_RECHECK` rather than claiming `CONFIRMED` (`MATCH`) on live NU8.
 
 ## 6. Testing
 
@@ -193,7 +190,7 @@ npm run verify     # everything below, in the same order as CI
 | `npm run build` | Typecheck plus production build | Passed |
 | `npm test` | 329 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 329 passed, 0 skipped |
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
-| `npx playwright install chromium` then `npm run test:e2e` | 29 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 29 passed, 0 skipped |
+| `npx playwright install chromium` then `npm run test:e2e` | 31 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 31 passed, 0 skipped |
 
 [GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for every push and pull request, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
 
@@ -201,7 +198,7 @@ Watcher tests use synthetic CSV, mock executables and portable JSON rows. One ad
 
 ## 7. Project Limitations
 
-- **The live NU8 run is pending.** Until the [evidence table](#live-evidence-checklist) is filled in, every result is simulated or supplied by the person testing.
+- **Live NU8 verification is `SERVER_REPORTED` without validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records a completed real A-to-B Testnet NU8 transfer (`zcash-devtool@8e760fe8`, `LOCAL_WALLET_DB`) that remains `NEEDS_RECHECK` because chain inclusion relied on `lightwalletd` rather than an independent validating node RPC proof; the shipped default presets and screenshots remain simulated.
 - **Testnet and Orchard-only.** The workbench accepts one recipient with an Orchard-only Testnet Unified Address. Mainnet, Sapling, transparent addresses, multiple recipients and custom assets are out of scope, though the inspector still parses them. The separate Bonsai network is not supported.
 - **Self-reported evidence.** A MATCH cannot authenticate a wallet, prove ownership or guarantee finality. Observations come from a person or from wallet B's own CLI output. An explorer can confirm inclusion but cannot see the decrypted memo.
 - **CSV contract.** `zcash-devtool list-tx --mode csv` prints a blank memo cell for several different memo states and does not escape commas or newlines. The watcher therefore only matches short, single-line ASCII codes. Record Unicode stress-pack memos by manual entry, and use an isolated wallet B.
