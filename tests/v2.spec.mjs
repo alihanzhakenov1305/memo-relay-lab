@@ -480,6 +480,29 @@ test('a rejected import locks the previous match until confirmation or a valid r
   expect(JSON.parse(await download(page, actions[0])).verdict.status).toBe('MISMATCH');
 });
 
+test('literal wallet NULs are visible and stale evidence cannot restore a missing output', async ({ page }) => {
+  const input = await prepareLiveObservation(page);
+  await drop(page, { ...input, memo: display(input.memo.text + '\0') });
+  await expect(page.getByTestId('verdict')).toHaveText('MISMATCH');
+  await expect(page.getByTestId('memo-diff').locator('mark')).toHaveText('⟨U+0000⟩');
+  await expect(page.locator('.status-card')).toContainText('DISPLAY_TEXT_MISMATCH');
+
+  const confirmed = { ...input, output: { ...input.output, output_index: input.output.output_index + 1 } };
+  await drop(page, confirmed);
+  await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+  await drop(page, {
+    ...input, status: 'PENDING', reason: 'NO_MATCHING_OUTPUT', matchCount: 0,
+    output: null, chain: null, memo: null, amountZatoshi: null,
+  });
+  await expect(page.locator('.codes')).toContainText('NO_MATCHING_OUTPUT');
+  await expect(page.locator('.codes')).toContainText('CONFIRMATION_REGRESSED');
+  await drop(page, confirmed);
+  await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · BOUND · REGRESSED');
+  const report = JSON.parse(await download(page, 'Download Redacted Report'));
+  expect(report.verdict).toMatchObject({ status: 'NEEDS_RECHECK', inclusion: 'REGRESSED', notices: [] });
+  expect(report.observation.confirmationTier).toBe('REGRESSED');
+});
+
 test('same-height reorg and duplicate pending retain their reasons in offline reports', async ({ page }) => {
   const input = await prepareLiveObservation(page);
   const { chain } = input;

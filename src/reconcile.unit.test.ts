@@ -160,6 +160,34 @@ describe('reconciliation', () => {
       displayText: 'NOT_COMPARED',
     })
   })
+  it.each([
+    ['plain', 'plain\0'],
+    ['plain\0', 'plain\0'],
+    ['plain\0\0', 'plain\0'],
+    ['', '\0\0'],
+  ])('compares ZIP-302 display text for %j with literal wallet text %j', async (expected, actual) => {
+    const draft = { ...request, memo: new TextEncoder().encode(expected) }
+    const receipt = { ...observation, memo: display(actual) }
+    const verdict = reconcile(draft, receipt)
+    expect(verdict).toMatchObject({
+      status: 'MISMATCH',
+      payload: 'PAYLOAD_MISMATCH',
+      displayText: 'DISPLAY_TEXT_MISMATCH',
+      rawBytes: 'NOT_COMPARED',
+      memoDiff: true,
+      codes: ['MEMO_MISMATCH'],
+    })
+    const { fingerprints } = await buildRedactedReport(draft, receipt, verdict)
+    expect(fingerprints.requestMemo).not.toEqual(fingerprints.observationMemo)
+  })
+  it('preserves interior NULs and strips only expected field padding for display comparison', async () => {
+    const draft = { ...request, memo: Uint8Array.of(65, 0, 66, 0) }
+    const receipt = { ...observation, memo: display('A\0B') }
+    const verdict = reconcile(draft, receipt)
+    expect(verdict.displayText).toBe('DISPLAY_TEXT_MATCH')
+    const { fingerprints } = await buildRedactedReport(draft, receipt, verdict)
+    expect(fingerprints.requestMemo).toBe(fingerprints.observationMemo)
+  })
   it('catches a single nonzero mutation in the last padding byte', () => {
     const bytes = new Uint8Array(512)
     bytes.set(request.memo)
@@ -325,6 +353,84 @@ describe('reconciliation', () => {
       codes: ['ZERO_CONFIRMATIONS'],
     })
     expect(reconcile(request, { ...observation, matchCount: 0 }).codes).toEqual(['NO_MATCHING_OUTPUT'])
+  })
+})
+
+describe('missing output rechecks', () => {
+  const missing: Observation = {
+    ...observation,
+    reason: 'NO_MATCHING_OUTPUT',
+    status: 'PENDING',
+    matchCount: 0,
+    output: null,
+    chain: null,
+    memo: null,
+    amountZatoshi: null,
+  }
+  const regression = {
+    status: 'NEEDS_RECHECK',
+    inclusion: 'REGRESSED',
+    codes: ['CONFIRMATION_REGRESSED', 'NO_MATCHING_OUTPUT'],
+  }
+  it('withdraws confirmation and refuses the stale positive until a newer node check', () => {
+    const history = new Map()
+    expect(reconcile(request, observation, history).inclusion).toBe('CONFIRMED')
+    const keys = [...history.keys()]
+    expect(reconcile(request, missing, history)).toMatchObject({
+      ...regression, payload: 'NOT_COMPARED', binding: 'UNBOUND', notices: [],
+    })
+    expect([...history.keys()]).toEqual(keys)
+    expect(history.get(keys[0]).verdict.inclusion).toBe('REGRESSED')
+    expect(reconcile(request, observation, history)).toMatchObject({
+      status: 'NEEDS_RECHECK', inclusion: 'REGRESSED', notices: [],
+    })
+    const checked_at_utc = new Date(Date.parse(chain.checked_at_utc) + 1000).toISOString()
+    const fresh = { ...observation, chain: { ...chain, checked_at_utc } }
+    expect(reconcile(request, fresh, history)).toMatchObject({ status: 'MATCH', inclusion: 'CONFIRMED' })
+  })
+  it('keeps a repeated empty result distinct from reimporting a stale positive', () => {
+    const history = new Map()
+    reconcile(request, observation, history)
+    const empty = { ...missing, reason: undefined }
+    expect(reconcile(request, empty, history)).toMatchObject(regression)
+    expect(reconcile(request, empty, history)).toMatchObject({
+      ...regression, notices: ['DUPLICATE_OBSERVATION'],
+    })
+    const server = { ...observation, chain: { ...chain, proof_source: 'LIGHTWALLETD_ONLY' as const } }
+    expect(reconcile(request, server, history)).toMatchObject({
+      status: 'NEEDS_RECHECK', inclusion: 'SERVER_REPORTED',
+    })
+    expect(reconcile(request, observation, history).inclusion).toBe('REGRESSED')
+  })
+  it('handles a direct previous observation and a reason without a row count', () => {
+    expect(reconcile(request, { ...missing, matchCount: undefined }, observation)).toMatchObject(regression)
+    expect(reconcile(request, missing)).toMatchObject({ status: 'PENDING', codes: ['NO_MATCHING_OUTPUT'] })
+  })
+  it('still detects a changed block at the same height after a missing row', () => {
+    const history = new Map()
+    reconcile(request, observation, history)
+    reconcile(request, missing, history)
+    const checked_at_utc = new Date(Date.parse(chain.checked_at_utc) + 1000).toISOString()
+    const block_hash = chain.block_hash.split('').reverse().join('')
+    const moved = { ...observation, chain: { ...chain, checked_at_utc, block_hash } }
+    expect(reconcile(request, moved, history)).toMatchObject({
+      inclusion: 'REGRESSED', status: 'NEEDS_RECHECK', codes: ['BLOCK_CHANGED'],
+    })
+  })
+  it('does not invalidate a different transaction, account, output or an uncorrelated hint', () => {
+    const history = new Map()
+    reconcile(request, observation, history)
+    for (const patch of [
+      { txid: null },
+      { txid: chain.block_hash },
+      { source: 'CSV_HINT' as const },
+      { source: 'SIMULATED' as const },
+      { output: { ...output, recipient_account_ref: 'other' } },
+      { output: { ...output, output_index: output.output_index + 1 } },
+    ]) expect(reconcile(request, { ...missing, ...patch }, history).inclusion).toBe('PENDING')
+    expect(reconcile(request, observation, history)).toMatchObject({
+      status: 'DUPLICATE', inclusion: 'CONFIRMED',
+    })
   })
 })
 

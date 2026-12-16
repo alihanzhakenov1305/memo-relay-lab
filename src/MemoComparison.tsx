@@ -15,7 +15,8 @@ export function MemoComparison({
   if (!bytes) return <span className="empty">Not observed</span>;
   const decoded = classifyMemo(bytes);
   if (decoded.kind === 'EMPTY') return <span className="mono">No memo (0xF6)</span>;
-  const actual = decoded.text;
+  const walletText = observation?.memo?.encoding === 'WALLET_TEXT' ? observation.memo.text : undefined;
+  const actual = walletText ?? decoded.text;
   if (actual === undefined) {
     return (
       <span className="mono">
@@ -26,10 +27,11 @@ export function MemoComparison({
     );
   }
   if (!bad) return <span className="mono">{actual || '(empty)'}</span>;
+  const expectedText = walletText === undefined ? expected : expected.replace(/\0+$/, '');
   return (
     <span className="mono diff" data-testid="memo-diff">
       {!actual && '(empty) '}
-      {memoDiff(expected, actual).map(({ kind, value }, i) =>
+      {memoDiff(expectedText, actual).map(({ kind, value }, i) =>
         kind === 'equal' ? (
           visible(value)
         ) : kind === 'insert' ? (

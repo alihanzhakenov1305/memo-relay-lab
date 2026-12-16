@@ -115,7 +115,7 @@ function padded(bytes: Uint8Array) {
   return field;
 }
 
-// Fingerprint exactly the representation being compared. ZIP-302 text drops terminal NULs.
+// Only ZIP-302 fields have padding. Wallet display text is already decoded and stays literal.
 // A non-text field (including 0xF6) never becomes an empty string.
 function comparable(bytes: Uint8Array, raw: boolean) {
   if (raw) return padded(bytes);
@@ -143,10 +143,9 @@ function compareFields(
   data: Observation,
   v: Verdict,
 ) {
-  const observed = observationMemoBytes(data);
+  const actual = observationMemoBytes(data);
   const raw = data.memo?.encoding === 'ZIP302_FIELD';
   const expected = comparable(request.memo, raw);
-  const actual = observed && comparable(observed, raw);
   // An amount alone cannot correlate a CSV row to this request.
   if (
     data.source === 'CSV_HINT' &&
@@ -160,20 +159,20 @@ function compareFields(
     v.amountDiff = true;
     v.codes.push('AMOUNT_MISMATCH');
   }
-  if (!observed || !actual) {
+  if (!actual) {
     v.codes.push('MEMO_MISSING');
     return;
   }
-  const a = classifyMemo(request.memo),
-    b = classifyMemo(observed);
-  if (a.kind === 'TEXT' && b.kind === 'TEXT')
-    v.displayText = a.text === b.text ? 'DISPLAY_TEXT_MATCH' : 'DISPLAY_TEXT_MISMATCH';
+  const expectedText = classifyMemo(request.memo).text;
+  const actualText = data.memo?.encoding === 'WALLET_TEXT' ? data.memo.text : classifyMemo(actual).text;
+  if (expectedText !== undefined && actualText !== undefined)
+    v.displayText = expectedText === actualText ? 'DISPLAY_TEXT_MATCH' : 'DISPLAY_TEXT_MISMATCH';
   v.memoDiff = !sameBytes(expected, actual);
   if (raw) v.rawBytes = v.memoDiff ? 'RAW_BYTES_MISMATCH' : 'RAW_BYTES_MATCH';
   if (v.memoDiff)
     v.codes.push(
       'MEMO_MISMATCH',
-      ...memoDiagnostics(comparable(request.memo, false), comparable(observed, false)),
+      ...memoDiagnostics(comparable(request.memo, false), raw ? comparable(actual, false) : actual),
     );
   if (data.amountZatoshi !== null)
     v.payload = v.memoDiff || v.amountDiff ? 'PAYLOAD_MISMATCH' : 'PAYLOAD_MATCH';
@@ -236,13 +235,44 @@ function outputKey(data: Observation) {
   return [data.network, data.txid, data.output.pool, data.output.output_index].join(':');
 }
 
-type Entry = { data: Observation; verdict: Verdict };
+type Entry = { data: Observation; verdict: Verdict; withdrawn?: Observation };
 /** Keep history within a single request session. Unbound hints never replace bound outputs. */
 export type ReconciliationHistory = Map<string, Entry>;
 
+// A zero-row wallet query has a txid but no output index. Invalidate existing slots
+// within this request only. Keep the last confirmed snapshot as a freshness boundary.
+function missingOutput(
+  data: Observation,
+  previous: Observation | ReconciliationHistory | null | undefined,
+): Verdict {
+  const v = initial('NO_MATCHING_OUTPUT');
+  v.inclusion = 'PENDING';
+  if (!previous || !data.txid || data.source === 'CSV_HINT' || data.source === 'SIMULATED') return v;
+  const entries: Iterable<Entry> =
+    previous instanceof Map ? previous.values() : [{ data: previous, verdict: comparePayload(null, previous) }];
+  for (const entry of entries) {
+    const old = entry.withdrawn ?? entry.data;
+    if (!entry.withdrawn && entry.verdict.inclusion !== 'CONFIRMED') continue;
+    if (!old.output || old.network !== data.network || old.txid !== data.txid) continue;
+    if (
+      data.output &&
+      (outputKey(data) !== outputKey(old) ||
+        data.output.recipient_account_ref !== old.output.recipient_account_ref)
+    )
+      continue;
+    if (JSON.stringify(entry.data) === JSON.stringify(data)) v.notices = ['DUPLICATE_OBSERVATION'];
+    v.status = 'NEEDS_RECHECK';
+    v.inclusion = 'REGRESSED';
+    v.codes = ['CONFIRMATION_REGRESSED', 'NO_MATCHING_OUTPUT'];
+    entry.withdrawn = old;
+    entry.data = data;
+    entry.verdict = v;
+  }
+  return v;
+}
+
 function compareHistory(data: Observation, v: Verdict, prior: Entry) {
-  const old = prior.data;
-  if (JSON.stringify(data) === JSON.stringify(old)) {
+  if (JSON.stringify(data) === JSON.stringify(prior.data)) {
     v.notices.push('DUPLICATE_OBSERVATION');
     if (prior.verdict.inclusion === 'REGRESSED') {
       v.inclusion = 'REGRESSED';
@@ -251,6 +281,9 @@ function compareHistory(data: Observation, v: Verdict, prior: Entry) {
     } else if (v.status === 'MATCH' || v.status === 'MISMATCH') v.status = 'DUPLICATE';
     return;
   }
+  // A missing row has no block to compare. Keep checking against the withdrawn
+  // block until another observation supplies a block for this output.
+  const old = prior.data.chain?.block_hash ? prior.data : prior.withdrawn ?? prior.data;
   if (!outputKey(data) || outputKey(data) !== outputKey(old)) return;
   const a = old.chain,
     b = data.chain;
@@ -330,11 +363,7 @@ export function comparePayload(
     if (v.status === 'PENDING') v.inclusion = 'PENDING';
     return v;
   }
-  if (data.matchCount === 0 || data.reason === 'NO_MATCHING_OUTPUT') {
-    v.inclusion = 'PENDING';
-    v.codes.push('NO_MATCHING_OUTPUT');
-    return v;
-  }
+  if (data.matchCount === 0 || data.reason === 'NO_MATCHING_OUTPUT') return missingOutput(data, previous);
   if (key) v.binding = 'BOUND';
   if (request) compareFields(request, data, v);
   assessChain(data, v);
@@ -351,8 +380,20 @@ export function comparePayload(
   const slot = key ?? 'unbound';
   if (previous instanceof Map) {
     const prior = previous.get(slot);
+    const withdrawn = prior?.withdrawn;
+    if (
+      withdrawn?.chain &&
+      v.inclusion === 'CONFIRMED' &&
+      data.chain &&
+      Date.parse(data.chain.checked_at_utc) <= Date.parse(withdrawn.chain.checked_at_utc)
+    ) {
+      v.status = 'NEEDS_RECHECK';
+      v.inclusion = 'REGRESSED';
+      v.codes.unshift('CONFIRMATION_REGRESSED');
+      return v;
+    }
     if (prior) compareHistory(data, v, prior);
-    previous.set(slot, { data, verdict: v });
+    previous.set(slot, { data, verdict: v, withdrawn: v.inclusion === 'CONFIRMED' ? undefined : withdrawn });
   } else if (previous) {
     const prior = parseObservation(previous);
     compareHistory(data, v, { data: prior, verdict: comparePayload(request, prior) });
@@ -461,7 +502,7 @@ export async function redactComparison(
   const [receiver, requestMemo, observationMemo, txid] = await Promise.all([
     request.address ? fingerprint(salt, 'receiver', utf8.encode(request.address)) : null,
     fingerprint(salt, 'memo', comparable(request.memo, raw)),
-    observedMemo ? fingerprint(salt, 'memo', comparable(observedMemo, raw)) : null,
+    observedMemo ? fingerprint(salt, 'memo', observedMemo) : null,
     data?.txid ? fingerprint(salt, 'txid', utf8.encode(data.txid)) : null,
   ]);
   return {
