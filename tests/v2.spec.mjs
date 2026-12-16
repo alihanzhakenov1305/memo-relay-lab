@@ -22,6 +22,12 @@ const button = (page, name) => page.getByRole('button', { name });
 test.beforeEach(async ({ page, context }) => {
   const violations = [];
   unexpected.set(page, violations);
+  await page.addInitScript(() => {
+    window.cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.cspViolations.push(event.effectiveDirective);
+    });
+  });
   page.on('pageerror', (e) => violations.push(e.message));
   page.on('websocket', () => violations.push('socket'));
   await context.route('**/*', async (route) => {
@@ -47,6 +53,7 @@ test.beforeEach(async ({ page, context }) => {
 });
 test.afterEach(async ({ page }) => {
   expect(unexpected.get(page)).toEqual([]);
+  expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(
     await page.evaluate(async () => [
       localStorage.length,

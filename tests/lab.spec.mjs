@@ -22,6 +22,11 @@ test('production preview: WASM decodes U, QR is local, and pass is visibly simul
   expect(headers['content-security-policy']).not.toContain("'unsafe-eval'");
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(headers['content-security-policy']).toContain("font-src 'self'");
+  const policy = page.locator('meta[http-equiv="Content-Security-Policy"]');
+  await expect(policy).toHaveAttribute(
+    'content', headers['content-security-policy'].replace("; frame-ancestors 'none'", ''),
+  );
+  expect(await policy.evaluate((meta) => meta.matches('script ~ meta, link ~ meta'))).toBe(false);
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);

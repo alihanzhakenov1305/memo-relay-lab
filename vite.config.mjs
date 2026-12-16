@@ -2,10 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { validateRecording } from './src/recording.ts';
 import { defineConfig } from 'vitest/config';
 
-const csp =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+const documentCsp =
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const headers = {
-  'Content-Security-Policy': csp,
+  'Content-Security-Policy': documentCsp + "; frame-ancestors 'none'",
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
@@ -42,6 +42,17 @@ export default defineConfig({
     },
     {
       name: 'static-security-headers',
+      apply: 'build',
+      // GitHub Pages ignores _headers. frame-ancestors is only valid in an HTTP header.
+      transformIndexHtml() {
+        return [
+          {
+            tag: 'meta',
+            attrs: { 'http-equiv': 'Content-Security-Policy', content: documentCsp },
+            injectTo: 'head-prepend',
+          },
+        ];
+      },
       generateBundle() {
         const source =
           '/*\n' +
