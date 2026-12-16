@@ -299,7 +299,7 @@ export function reconcile(
 }
 
 export function comparePayload(
-  request: Pick<RequestEvidence, 'amountZatoshi' | 'memo'>,
+  request: Pick<RequestEvidence, 'amountZatoshi' | 'memo'> | null,
   observation: Observation | null,
   previous?: Observation | ReconciliationHistory | null,
 ): Verdict {
@@ -336,7 +336,7 @@ export function comparePayload(
     return v;
   }
   if (key) v.binding = 'BOUND';
-  compareFields(request, data, v);
+  if (request) compareFields(request, data, v);
   assessChain(data, v);
   if (data.status === 'NEEDS_RECHECK' && !data.reason && !v.codes.length) v.codes.push('RECHECK_REQUESTED');
   if (v.inclusion === 'PENDING') v.status = 'PENDING';

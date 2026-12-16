@@ -17,11 +17,33 @@ export interface WatchOptions extends Criteria {
   server: string;
   out?: string;
 }
-export type WatchObservation = Observation & Pick<Verdict, 'payload' | 'binding' | 'inclusion'> & {
-  source: 'CSV_HINT';
-  status: 'PENDING' | 'NEEDS_RECHECK';
-};
+export interface ReceiptOptions {
+  txid: string;
+  accountUuid: string;
+  walletBuild: string;
+  amountZatoshi?: string;
+  memoText?: string;
+  sqlite?: string;
+  sqliteJson?: string;
+  chainProof?: string;
+  out?: string;
+}
+export type Receipt = Observation &
+  Pick<Verdict, 'payload' | 'binding' | 'inclusion'> & {
+    source: 'LOCAL_WALLET_DB';
+  };
+export function receiptQuery(txid: string, accountUuid: string): string;
+export function observeSqliteRows(rows: unknown, options: ReceiptOptions, proof?: unknown): Receipt;
+export function collectObservation(options: ReceiptOptions): Promise<Receipt>;
+export type WatchObservation = Observation &
+  Pick<Verdict, 'payload' | 'binding' | 'inclusion'> & {
+    source: 'CSV_HINT';
+    status: 'PENDING' | 'NEEDS_RECHECK';
+  };
 export function parseWalletCsv(csv: string): WalletRow[];
 export function observeRows(rows: WalletRow[], options: Criteria): WatchObservation;
-export function collectObservation(options: WatchOptions, run?: (binary: string, args: string[]) => Promise<string>): Promise<WatchObservation>;
-export function parseOptions(argv: string[]): WatchOptions | { help: true };
+export function collectObservation(
+  options: WatchOptions,
+  run?: (binary: string, args: string[]) => Promise<string>,
+): Promise<WatchObservation>;
+export function parseOptions(argv: string[]): WatchOptions | ReceiptOptions | { help: true };
