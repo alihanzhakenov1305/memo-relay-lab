@@ -18,9 +18,9 @@ It runs entirely in your browser. There is no server, no account and no tracking
 
 | Team member | Role and contributions |
 | --- | --- |
-| [Alikhan](https://github.com/alihanzhakenov1305) | System architecture, privacy and CSP security model, reconciliation engine, direct SQLite watcher for NU8/Ironwood, live Testnet verification, judge diagnostics, multiple rounds of audits and GitHub Pages CI/CD deployment |
+| [Alikhan](https://github.com/alihanzhakenov1305) | Project lead, team coordination, system architecture, privacy and CSP security model, reconciliation engine, direct SQLite watcher for NU8/Ironwood, live Testnet verification, judge diagnostics, multiple rounds of audits and GitHub Pages CI/CD deployment |
 | Mukhidin | Initial ZIP-321, UI and documentation contributions and test coverage on the `judge-ready` branch |
-| Adil | Team coordination, demo walkthrough video and buildz.cash submission packaging (non-code role) |
+| Adil | Demo walkthrough video, presentation and buildz.cash submission packaging (non-code role) |
 
 The buildz.cash submission form provides the final submission commit SHA.
 
