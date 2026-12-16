@@ -1,6 +1,21 @@
 import { ORCHARD_TEST_FIXTURE, requireOrchardTestnet, validZipAddress } from './address';
-import { formatAmount, generateZip321, memoToText, parseAmount, parseZip321, textToMemo } from './zip321';
-import { MEMO_DIAGNOSTIC_TEXT, type Observation, type Verdict, type RequestEvidence } from './reconcile';
+import {
+  encodeMemo,
+  formatAmount,
+  generateZip321,
+  memoToText,
+  parseAmount,
+  parseZip321,
+  textToMemo,
+} from './zip321';
+import {
+  MEMO_DIAGNOSTIC_TEXT,
+  NU8_BRANCH,
+  reconcile,
+  type Observation,
+  type Verdict,
+  type RequestEvidence,
+} from './reconcile';
 
 // Pure workbench helpers and copy. No React, no I/O.
 export const DEMO = { address: ORCHARD_TEST_FIXTURE, amount: '0.001', memo: 'MRL-20261212-A-B' };
@@ -35,7 +50,28 @@ export const DETAIL: Record<string, string> = {
   ...MEMO_DIAGNOSTIC_TEXT,
 };
 export type Draft = typeof DEMO;
-export type Mode = 'recorded' | 'pass' | 'mismatch' | 'live';
+export const DIAGNOSTICS = [
+  {
+    id: 'csv',
+    name: 'Unbound CSV Match',
+    explanation:
+      'The CSV amount and display text match. Without a transaction and output binding, confirmation and recorded replay are blocked.',
+  },
+  {
+    id: 'reorg',
+    name: 'Same-Height Reorg',
+    explanation:
+      'The second observation has a different block hash at the same height. The earlier confirmation was withdrawn.',
+  },
+  {
+    id: 'padded',
+    name: 'Short ZIP-302 Padded Memo',
+    explanation:
+      'The five UTF-8 bytes of “Café” and 507 trailing NUL bytes match the full 512-byte memo field.',
+  },
+] as const;
+type Diagnostic = (typeof DIAGNOSTICS)[number]['id'];
+export type Mode = 'recorded' | 'pass' | 'mismatch' | 'live' | Diagnostic;
 export type Manual = {
   build: string;
   height: string;
@@ -87,6 +123,61 @@ export function simulated(mode: 'pass' | 'mismatch'): Observation {
     memo: { encoding: 'WALLET_TEXT', text: mode === 'pass' ? DEMO.memo : 'MRL-20261212-A-X' },
   };
 }
+/** Exercise the real evidence paths privately. Only simulated observations leave this replay. */
+export function diagnosticReplay(id: Diagnostic) {
+  const draft = id === 'padded' ? { ...DEMO, memo: 'Café' } : DEMO;
+  const { evidence } = shapeRequest(draft);
+  const sample = simulated('pass');
+  let current: Observation = sample;
+  let verdict: Verdict;
+  if (id === 'csv') {
+    verdict = reconcile(evidence, { ...sample, source: 'CSV_HINT', matchCount: 1 });
+  } else if (id === 'padded') {
+    const field = new Uint8Array(512);
+    field.set(evidence.memo);
+    current = { ...sample, memo: { encoding: 'ZIP302_FIELD', base64url: encodeMemo(field) } };
+    verdict = reconcile(evidence, current);
+  } else {
+    const chain = {
+      proof_source: 'VALIDATING_NODE',
+      consensus_branch_id: NU8_BRANCH,
+      block_height: 4737005,
+      block_hash: 'ab'.repeat(32),
+      tip_height: 4737007,
+      tip_hash: 'cd'.repeat(32),
+      confirmations: 3,
+      checked_at_utc: '2026-12-16T01:00:00Z',
+    } as const;
+    const first: Observation = {
+      ...sample,
+      source: 'LOCAL_WALLET_DB',
+      txid: '12'.repeat(32),
+      chain,
+      output: {
+        pool: 'ORCHARD',
+        output_index: 0,
+        recipient_account_ref: 'demo-B',
+        direction: 'INCOMING',
+        is_change: false,
+      },
+    };
+    const second: Observation = {
+      ...first,
+      chain: {
+        ...chain,
+        block_hash: 'ef'.repeat(32),
+        tip_hash: '89'.repeat(32),
+        checked_at_utc: '2026-12-16T01:01:00Z',
+      },
+    };
+    const history = new Map();
+    reconcile(evidence, first, history);
+    verdict = reconcile(evidence, second, history);
+    current = { ...second, source: 'SIMULATED' };
+  }
+  return { draft, current, verdict };
+}
+
 export function newToken() {
   return (
     'MRL-' +

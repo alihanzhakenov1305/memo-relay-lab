@@ -23,6 +23,8 @@ import {
 import {
   BLANK,
   DEMO,
+  DIAGNOSTICS,
+  diagnosticReplay,
   EMPTY_STATE,
   newToken,
   shapeRequest,
@@ -57,6 +59,7 @@ export function App() {
   const history = useRef<ReconciliationHistory>(new Map());
   const obsEpoch = useRef(0);
 
+  const diagnostic = DIAGNOSTICS.find(({ id }) => id === mode);
   const replay = mode === 'recorded' ? recording : null;
   let request: ReturnType<typeof shapeRequest> | null = null;
   let requestError = '';
@@ -89,10 +92,18 @@ export function App() {
     setSession((v) => v + 1);
     setMode(next);
     setWarning('');
-    setDraft(next === 'recorded' ? BLANK : next === 'live' ? { ...BLANK, memo: newToken() } : DEMO);
     setConfirmedAddress(false);
-    setObs({ ...EMPTY_STATE, current: next === 'live' || next === 'recorded' ? null : simulated(next) });
     setSenderBuild('');
+    if (next === 'recorded' || next === 'live') {
+      setDraft(next === 'recorded' ? BLANK : { ...BLANK, memo: newToken() });
+    } else if (next === 'pass' || next === 'mismatch') {
+      setDraft(DEMO);
+      setObs({ ...EMPTY_STATE, current: simulated(next) });
+    } else {
+      const { draft, current, verdict } = diagnosticReplay(next);
+      setDraft(draft);
+      setObs({ ...EMPTY_STATE, current, verdict });
+    }
   }
   function updateDraft(patch: Partial<Draft>) {
     resetObservation();
@@ -146,6 +157,7 @@ export function App() {
         throw new Error('Start a New Live Test before importing wallet evidence.');
       if (!evidence && value.source !== 'SIMULATED')
         throw new Error('Prepare the request before importing wallet evidence.');
+      if (diagnostic) setMode('pass');
       observe(value);
       setImported('Observation JSON imported locally.');
     } catch (error) {
@@ -201,6 +213,7 @@ export function App() {
       observation={observation}
       replay={replay}
       memo={draft.memo}
+      diagnostic={diagnostic?.explanation}
       revision={revision}
       exportBlocked={importState === 'reading' || importState === 'rejected'}
       importNotice={
@@ -208,7 +221,12 @@ export function App() {
         (importState === 'rejected' || importState === 'confirmed') && (
           <div className="warning" role="status">
             The latest import was rejected. The displayed result is from the{' '}
-            {obs.manualCounts ? 'previous manual entry' : obs.verdict ? 'previous file' : 'simulated demo'}.
+            {obs.manualCounts
+              ? 'previous manual entry'
+              : obs.verdict && !diagnostic
+                ? 'previous file'
+                : 'simulated demo'}
+            .
             {importState === 'rejected' ? (
               <button type="button" className="link-btn" onClick={() => setImportState('confirmed')}>
                 Allow export of previous result
@@ -365,16 +383,32 @@ export function App() {
               <span className="tile-label">New Live Test</span>
             </button>
           </nav>
+          <nav className="diagnostics" aria-label="Judge diagnostic replays">
+            <span className="micro">Judge diagnostics · simulated</span>
+            {DIAGNOSTICS.map(({ id, name }) => (
+              <button
+                type="button"
+                className="choice"
+                key={id}
+                aria-pressed={mode === id}
+                onClick={() => demo(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
           <h2 className="section-title">
             The workbench.{' '}
             <span>
-              {replay
-                ? 'RECORDED_TESTNET · redacted replay'
-                : mode === 'pass'
-                  ? 'Simulated Placeholder · no transfer'
-                  : mode === 'mismatch'
-                    ? 'Simulated · one altered character'
-                    : 'Use only your own funded Testnet wallets'}
+              {diagnostic
+                ? 'Simulated · ' + diagnostic.name
+                : replay
+                  ? 'RECORDED_TESTNET · redacted replay'
+                  : mode === 'pass'
+                    ? 'Simulated Placeholder · no transfer'
+                    : mode === 'mismatch'
+                      ? 'Simulated · one altered character'
+                      : 'Use only your own funded Testnet wallets'}
             </span>
           </h2>
           <nav className="jump" aria-label="Comparison steps">

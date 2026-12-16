@@ -494,3 +494,79 @@ test('same-height reorg and duplicate pending retain their reasons in offline re
   expect(report.verdict.codes).toContain('CONFIRMATION_REGRESSED');
   expect(report.verdict.notices).toEqual(['DUPLICATE_OBSERVATION']);
 });
+
+function expectSimulatedExport(body) {
+  expect(body).toContain('SIMULATED');
+  expect(body).toContain('PAYLOAD_MATCH');
+  expect(body).not.toMatch(
+    /RECORDED_TESTNET|LOCAL_WALLET_DB|CSV_HINT|block_?(height|hash)|tip_?(height|hash)|confirmations|checked_at_utc/i,
+  );
+  expect(body).not.toMatch(/\b473700[57]\b|4,737,00[57]|2026-12-16|Café/);
+  for (const value of ['ab', 'cd', 'ef', '89', '12']) expect(body).not.toContain(value.repeat(32));
+}
+
+for (const width of [1440, 320]) {
+  test('judge diagnostics replay and redact all three cases at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 950 });
+    const nav = page.getByRole('navigation', { name: 'Judge diagnostic replays' });
+    await expect(nav).toContainText('simulated');
+    const scenarios = [
+      ['Unbound CSV Match', 'NEEDS_RECHECK', 'UNBOUND', 'UNKNOWN', 'DISPLAY_TEXT_MATCH'],
+      ['Same-Height Reorg', 'NEEDS_RECHECK', 'BOUND', 'REGRESSED', 'BLOCK_CHANGED'],
+      ['Short ZIP-302 Padded Memo', 'MATCH', 'UNBOUND', 'UNKNOWN', 'RAW_BYTES_MATCH'],
+    ];
+    for (const [name, status, binding, inclusion, reason] of scenarios) {
+      const choice = nav.getByRole('button', { name });
+      await choice.click();
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.obs-source .tag')).toHaveText('SIMULATED');
+      await expect(page.getByTestId('verdict')).toHaveText(status);
+      const card = page.locator('.status-card');
+      await expect(card).toContainText(['PAYLOAD_MATCH', binding, inclusion].join(' · '));
+      await expect(page.locator('.comparison')).toContainText(reason);
+      await expect(page.locator('.comparison')).not.toContainText('MEMO_MISMATCH');
+      if (name === 'Unbound CSV Match') await expect(card).toContainText('recorded replay are blocked');
+      if (name === 'Same-Height Reorg') {
+        await expect(card).toContainText('earlier confirmation was withdrawn');
+        await expect(page.locator('.metadata')).toContainText('4,737,005');
+      }
+      if (name === 'Short ZIP-302 Padded Memo') {
+        await expect(card).toContainText('DISPLAY_TEXT_MATCH');
+        await expect(page.locator('.observation-data')).toContainText('raw bytes');
+      }
+      await fits(page);
+      const json = await download(page, 'Download Redacted Report');
+      expectSimulatedExport(json);
+      expect(JSON.parse(json).verdict).toMatchObject({ status, binding, inclusion });
+      await page.getByText('Preview Redacted Output', { exact: true }).click();
+      await button(page, /^Markdown$/).click();
+      const issue = await page.locator('.report pre').innerText();
+      expectSimulatedExport(issue);
+      expect(issue).toContain(reason);
+      await button(page, 'Record Run to Matrix').click();
+    }
+    await button(page, /^Matrix/).click();
+    const table = await download(page, 'Redacted Markdown Table');
+    const rows = await download(page, 'Redacted JSON');
+    for (const body of [table, rows]) {
+      expectSimulatedExport(body);
+      expect(body).toContain('BLOCK_CHANGED');
+      expect(body).toContain('RAW_BYTES_MATCH');
+    }
+    expect(JSON.parse(rows).map((row) => row.source)).toEqual(Array(3).fill('SIMULATED'));
+    await fits(page);
+  });
+}
+
+test('a rejected import locks a diagnostic replay until a fresh run', async ({ page }) => {
+  await button(page, 'Same-Height Reorg').click();
+  await drop(page, { ...observation, source: 'RECORDED_TESTNET' });
+  await expect(page.locator('.comparison .warning')).toContainText('simulated demo');
+  await expect(button(page, 'Download Redacted Report')).toBeDisabled();
+  await expect(button(page, 'Record Run to Matrix')).toBeDisabled();
+  await button(page, 'Short ZIP-302 Padded Memo').click();
+  await expect(page.locator('.warning')).toHaveCount(0);
+  const report = JSON.parse(await download(page, 'Download Redacted Report'));
+  expect(report.verdict.rawBytes).toBe('RAW_BYTES_MATCH');
+  expect(report.verdict.codes).not.toContain('BLOCK_CHANGED');
+});

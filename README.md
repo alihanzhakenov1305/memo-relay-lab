@@ -57,7 +57,7 @@ A shielded memo is the only private message channel between two Zcash users, and
 ### What Memo Relay Lab does
 
 1. **Request.** Build a [ZIP-321](https://zips.z.cash/zip-0321) payment request for an Orchard-only Testnet address, with an amount and a memo of up to 512 bytes of any UTF-8 text. Show it as a URI or a QR code that never leaves the page.
-2. **Observation.** Bring back what wallet B actually shows: type it in, drop a JSON file, or use the bundled [local watcher](scripts/LOCAL-WATCHER.md), which reads `zcash-devtool` output.
+2. **Observation.** Bring back what wallet B actually shows: type it in, drop a JSON file, or use the bundled [local watcher](scripts/LOCAL-WATCHER.md), which reads `zcash-devtool` CSV hints or structured SQLite receipts.
 3. **Verdict.** Check the amount in zatoshi and compare the memo. Raw fields are compared after padding both sides to 512 bytes. Wallet text is compared with the decoded ZIP-302 display text. The verdict separates payload comparison, output binding and chain inclusion.
 4. **Report.** Download a redacted JSON report or copy a GitHub issue in Markdown. Addresses, the URI and QR, the full txid, amounts, memo contents, block and tip coordinates, and confirmation counts are left out by default.
 
@@ -135,6 +135,8 @@ Open the printed `http://127.0.0.1:…` URL. For local development, use `npm run
 
 ### Try it in 90 seconds
 
+Under **Judge diagnostics · simulated**, select **Unbound CSV Match** to see why matching text cannot establish inclusion, **Same-Height Reorg** to see `BLOCK_CHANGED` withdraw a confirmation, or **Short ZIP-302 Padded Memo** to compare a five-byte memo with its 512-byte field. Each case runs locally in one click and exports as `SIMULATED`.
+
 | Time | Do this | You should see |
 | --- | --- | --- |
 | 0–15 s | In **Workbench**, choose **Demo Pass**. Open **Parsed ZIP-321**, then **Record Run to Matrix**. | **MATCH** for 100000 zatoshi and a 16-byte memo, labelled **SIMULATED**. Never pay a fixture QR. |
@@ -152,9 +154,9 @@ Open the printed `http://127.0.0.1:…` URL. For local development, use `npm run
 
 #### Run and promote
 
-The watcher produces a private `CSV_HINT`. A matching memo and amount can establish `PAYLOAD_MATCH` while the output remains `UNBOUND`. CSV files cannot be promoted.
+The CSV watcher produces a private `CSV_HINT`. A matching memo and amount can establish `PAYLOAD_MATCH` while the output remains `UNBOUND`. CSV files cannot be promoted.
 
-For a recorded replay, supply a separate [v2 wallet B observation](scripts/LOCAL-WATCHER.md#record-a-run) from `LOCAL_WALLET_DB` and the original private sender criteria. The lab checks the supplied node metadata locally. It cannot authenticate the wallet or query a node to verify the evidence.
+Use the [SQLite receipt workflow](scripts/LOCAL-WATCHER.md#structured-wallet-b-receipt) with wallet A’s txid and B’s account UUID. Both `--sqlite` and `--sqlite-json` produce `LOCAL_WALLET_DB` observations. For a recorded replay, include `--chain-proof` and the original private sender criteria. The lab checks the supplied node metadata locally. It cannot authenticate the wallet or query a node to verify the evidence.
 
 ```sh
 npm run promote-live -- "$RUN/wallet-b.json" "$RUN/expected.json"
@@ -189,13 +191,13 @@ npm run verify     # everything below, in the same order as CI
 | --- | --- | --- |
 | `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
 | `npm run build` | Typecheck plus production build | Passed |
-| `npm test` | 279 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 279 passed, 0 skipped |
+| `npm test` | 329 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 329 passed, 0 skipped |
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
-| `npx playwright install chromium` then `npm run test:e2e` | 26 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 26 passed, 0 skipped |
+| `npx playwright install chromium` then `npm run test:e2e` | 29 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 29 passed, 0 skipped |
 
 [GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for every push and pull request, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
 
-Watcher tests use synthetic CSV and mock executables. They do not prove real signing, delivery or node behaviour.
+Watcher tests use synthetic CSV, mock executables and portable JSON rows. One additional integration case included in the count above runs against a temporary database when the sqlite3 CLI is available. They do not prove real signing, delivery or node behaviour.
 
 ## 7. Project Limitations
 

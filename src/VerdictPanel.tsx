@@ -15,6 +15,7 @@ type Props = {
   memo: string;
   /** Remounts the report so fingerprints are rebuilt whenever the comparison changes. */
   revision: number;
+  diagnostic?: string;
   exportBlocked: boolean;
   importNotice: ReactNode;
   record: (row: MatrixRow) => void;
@@ -52,6 +53,7 @@ export function VerdictPanel({
   replay,
   memo,
   revision,
+  diagnostic,
   exportBlocked,
   importNotice,
   record,
@@ -80,13 +82,13 @@ export function VerdictPanel({
               </span>
               {verdict.status}
             </div>
-            <p>{headline(verdict)}</p>
+            <p>{diagnostic ?? headline(verdict)}</p>
             {(observation || replay) && (
-              <p>
-                {[verdict.payload, verdict.binding, verdict.inclusion, verdict.rawBytes, verdict.displayText]
-                  .filter((value) => value !== 'NOT_COMPARED')
-                  .join(' · ')}
-              </p>
+              <div className="verdict-details">
+                <div>{[verdict.payload, verdict.binding, verdict.inclusion].join(' · ')}</div>
+                {verdict.rawBytes !== 'NOT_COMPARED' && <div>{verdict.rawBytes}</div>}
+                {verdict.displayText !== 'NOT_COMPARED' && <div>{verdict.displayText}</div>}
+              </div>
             )}
           </div>
           {replay ? (
