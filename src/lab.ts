@@ -204,7 +204,8 @@ export function shapeRequest(draft: Draft): { evidence: RequestEvidence; uri: st
 }
 export function asFreshDraft(uri: string): Draft {
   const { payments } = parseZip321(uri, validZipAddress);
-  if (payments.length !== 1) throw new Error('Valid ZIP-321, but this lab accepts one payment only.');
+  if (payments.length !== 1)
+    throw new Error('One wallet B receipt cannot verify a batch. Review all recipients in ZIP-321 Inspector.');
   const p = payments[0];
   if (p.amount === undefined || p.amount <= 0n || !p.memo?.length)
     throw new Error('This lab requires a positive amount and a memo.');

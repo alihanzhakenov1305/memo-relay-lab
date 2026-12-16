@@ -99,7 +99,7 @@ for (const width of [1440, 375]) {
       if (width === 1440) await shot(page, 'v2-inspector.png');
       await button(page, 'Multiple recipients').click();
       await expect(panel).toContainText('✓ Valid');
-      await expect(panel).toContainText('Blocked');
+      await expect(panel).toContainText('Inspection only');
       await expect(panel).toContainText('MULTIPLE_RECIPIENTS');
       await expect(panel.locator('.recipient')).toHaveCount(2);
       await expect(panel).toContainText('12345600000 zatoshi');
@@ -582,6 +582,45 @@ test('a rejected import locks a diagnostic replay until a fresh run', async ({ p
 });
 
 for (const width of [1440, 320]) {
+  test('inspect a pasted batch without applying it to the Workbench at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 950 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const sample = vectors.derived[0].uri;
+    const fields = new URL(sample).searchParams;
+    const batch = 'zcash:?memo.10=' + fields.get('memo') + '&address.1=' + zeroOrchard +
+      '&address.10=' + vectors.addresses.U + '&amount.1=' + fields.get('amount');
+    await button(page, 'ZIP-321 Inspector').click();
+    const panel = page.locator('.inspection');
+    await page.evaluate((uri) => navigator.clipboard.writeText(uri), batch);
+    const uri = panel.locator('textarea');
+    await uri.selectText();
+    await uri.press('ControlOrMeta+v');
+    await expect(panel.locator('.checks')).toContainText('✓ Valid');
+    await expect(panel.locator('.checks')).toContainText('Inspection only');
+    await expect(panel.getByRole('status')).toContainText('only the first recipient without warning');
+    const recipients = panel.locator('.recipient');
+    await expect(recipients).toHaveCount(2);
+    await expect(recipients.locator('code')).toHaveText(['address.1', 'address.10']);
+    await expect(recipients.first()).toContainText(zeroOrchard);
+    await expect(recipients.first()).toContainText(observation.amountZatoshi + ' zatoshi');
+    await expect(recipients.first()).toContainText('Absent');
+    await expect(recipients.last()).toContainText(vectors.addresses.U);
+    await expect(recipients.last()).toContainText('Unspecified');
+    await expect(recipients.last()).toContainText(memo);
+    await fits(page);
+    await uri.fill(batch + '&memo.10=');
+    await expect(panel).toContainText('DUPLICATE_PARAMETER');
+    await expect(recipients).toHaveCount(0);
+    await expect(panel.getByRole('status')).toHaveCount(0);
+    await button(page, 'Workbench').click();
+    await page.getByText('Request details & URI inspector', { exact: true }).click();
+    await page.getByRole('textbox', { name: 'ZIP-321 URI', exact: true }).fill(batch);
+    await button(page, 'Validate and use request').click();
+    await expect(page.getByRole('alert')).toContainText('One wallet B receipt cannot verify a batch');
+    await expect(page.getByTestId('verdict')).toHaveText('MATCH');
+    await expect(page.getByLabel('Memo code', { exact: true })).toHaveValue(memo);
+  });
+
   test('observation summary keeps status and build tokens intact at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 950 });
     const input = await prepareLiveObservation(page);

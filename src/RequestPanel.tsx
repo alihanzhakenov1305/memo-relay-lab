@@ -74,7 +74,7 @@ export function RequestPanel(props: Props) {
         <span className="step">01</span>
         <div>
           <h2 id="request-title">Request</h2>
-          <p>Build the payment you expect wallet B to receive.</p>
+          <p>Compare one payment from A with one receipt in B.</p>
         </div>
       </div>
       <div className="panel-content">
@@ -216,7 +216,8 @@ export function RequestPanel(props: Props) {
             />
           </label>
           <p className="field-note">
-            Only the public sample can fill this form. Use ZIP-321 Inspector for other URIs.
+            Only the public sample can fill this form. One receipt cannot verify a whole batch.
+            Use ZIP-321 Inspector to check each recipient.
           </p>
           <label className="field">
             ZIP-321 URI

@@ -1251,10 +1251,35 @@ mark {
 .inspection > .field-note:last-child {
   margin-top: 18px;
 }
+.compatibility-note {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  color: var(--ink-2);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.compatibility-note code {
+  display: block;
+  color: var(--warn);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
 .recipient {
   margin-top: 22px;
   padding-top: 20px;
   border-top: 1px solid var(--hairline);
+}
+.recipient .micro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.recipient code {
+  color: var(--ink);
+  text-transform: none;
 }
 .recipient dl {
   display: grid;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { requireOrchardTestnet, validZipAddress, receiverSummary } from './address';
 import { inspect, presets } from './inspector';
-import { memoToText, type Payment } from './zip321';
+import { memoToText, type Payment, type Zip321Warning } from './zip321';
 import { visible } from './diff';
 import { classifyMemo, MEMO_KIND_LABEL } from './zip302';
 
@@ -12,16 +12,17 @@ const hints: Record<string, string> = {
   UNKNOWN_REQUIRED_PARAMETER: 'An unrecognized req- field invalidates the request.',
   DUPLICATE_PARAMETER: 'Each parameter may appear once per recipient index.',
   INVALID_MEMO_BASE64URL: 'Use canonical Base64URL without = padding.',
-  MULTIPLE_RECIPIENTS: 'The lab accepts one recipient per run.',
   NOT_ORCHARD_TESTNET: 'Use an Orchard-only Testnet Unified Address.',
   UNSUPPORTED_ASSET: 'This decoder does not implement custom assets.',
   AMBIGUOUS_PARAMETER_CASE: 'A known parameter is not lowercase; wallets may ignore or honour it.',
 };
-const warningText: Record<string, string> = {
+const warningText: Record<Zip321Warning, string> = {
   NON_LOWERCASE_SCHEME:
     'Valid per RFC 3986, but some wallet parsers match the "zcash:" scheme case-sensitively.',
+  MULTIPLE_RECIPIENTS:
+    'Some Zcash wallets may process only the first recipient without warning. Check every recipient in the wallet before sending. The Workbench checks one A-to-B receipt and cannot verify a whole batch.',
 };
-function Recipient({ p, index }: { p: Payment; index: number }) {
+function Recipient({ p, index, param }: { p: Payment; index: number; param: string }) {
   const { type, receivers, orchardOnly } = receiverSummary(p.address);
   let memo = 'Absent';
   const zip302 = p.memo ? classifyMemo(p.memo) : null;
@@ -35,7 +36,8 @@ function Recipient({ p, index }: { p: Payment; index: number }) {
   return (
     <section className="recipient">
       <div className="micro">
-        RECIPIENT {String(index + 1).padStart(2, '0')} · {type.toUpperCase()}
+        Recipient {String(index + 1).padStart(2, '0')} · {type}
+        <code>{param ? 'address.' + param : 'address'}</code>
       </div>
       <dl>
         <dt>Address</dt>
@@ -86,6 +88,8 @@ function Recipient({ p, index }: { p: Payment; index: number }) {
 export function Inspector() {
   const [uri, setUri] = useState<string>(presets[0][1]);
   const result = useMemo(() => uri && inspect(uri, validZipAddress, requireOrchardTestnet), [uri]);
+  const batch = result && result.policy === 'MULTIPLE_RECIPIENTS';
+  const issue = result && !batch && (result.error ?? result.policy);
   return (
     <>
       <section className="intro">
@@ -132,28 +136,28 @@ export function Inspector() {
                   </span>
                 </div>
                 <div>
-                  <strong>Single-Recipient NU8 App Policy</strong>
-                  <span>{result.policy ? 'Blocked' : '✓ Allowed format'}</span>
+                  <strong>Workbench · one receipt</strong>
+                  <span>{batch ? 'Inspection only' : result.policy ? 'Blocked' : '✓ Allowed format'}</span>
                 </div>
               </div>
               {result.warnings.map((w) => (
-                <p key={w} className="field-note">
+                <p key={w} className="compatibility-note" role="status">
                   <code>{w}</code> {warningText[w]}
                 </p>
               ))}
-              {(result.error || result.policy) && (
+              {issue && (
                 <p className={result.error ? 'error' : 'field-note'}>
-                  <code>{result.error || result.policy}</code> {hints[result.error || result.policy!]}
+                  <code>{issue}</code> {hints[issue]}
                 </p>
               )}
               {result.payments.map((p, i) => (
-                <Recipient key={i} p={p} index={i} />
+                <Recipient key={result.parameterIndices[i]} p={p} index={i} param={result.parameterIndices[i]} />
               ))}
             </>
           )}
           <p className="field-note">
-            The decoder checks only the ZIP-316 receiver types and address versions it supports. Wallet
-            ownership, spendability and delivery remain unverified.
+            The decoder checks only supported ZIP-316 receiver types and address versions. On Testnet NU8,
+            new payments to an Orchard receiver use the Ironwood shielded pool. A URI alone cannot prove delivery.
           </p>
         </div>
       </div>

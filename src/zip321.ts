@@ -9,7 +9,7 @@ export class Zip321Error extends Error {
   }
 }
 /** Interoperability notes for inputs that parse, but that some wallets may treat differently. */
-export type Zip321Warning = 'NON_LOWERCASE_SCHEME';
+export type Zip321Warning = 'NON_LOWERCASE_SCHEME' | 'MULTIPLE_RECIPIENTS';
 const reject = (code: string): never => { throw new Zip321Error(code); };
 const BASE = 100_000_000n;
 export const MAX_ZATOSHI = 21_000_000n * BASE;
@@ -73,10 +73,7 @@ const checkedAddress = (raw: string, validator: AddressValidator) => {
   try { return validator(raw); } catch { return reject('INVALID_ADDRESS'); }
 };
 
-export function parseZip321(
-  uri: string,
-  validator: AddressValidator,
-): { payments: Payment[]; warnings: Zip321Warning[] } {
+export function parseZip321(uri: string, validator: AddressValidator) {
   if (uri.length > LIMIT) return reject('URI_TOO_LONG');
   // RFC 3986 schemes are case-insensitive; QR alphanumeric mode often uppercases them.
   if (!/^zcash:/i.test(uri) || CONTROL.test(uri)) return reject('INVALID_URI');
@@ -113,7 +110,10 @@ export function parseZip321(
   }
   if (!groups.size) return reject('MISSING_ADDRESS');
   const payments: Payment[] = [];
-  for (const [, group] of [...groups].sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))) {
+  // The empty index is the unsuffixed payment. ZIP-321 permits gaps and arbitrary query order.
+  const parameterIndices = [...groups.keys()].sort((a, b) => Number(a) - Number(b));
+  for (const index of parameterIndices) {
+    const group = groups.get(index)!;
     const raw = group.get('address');
     if (!raw) return reject('MISSING_ADDRESS');
     if (group.has('req-asset') && group.has('amount')) return reject('AMOUNT_ASSET_CONFLICT');
@@ -137,7 +137,8 @@ export function parseZip321(
     if (message !== undefined) payment.message = decodeQuery(message);
     payments.push(payment);
   }
-  return { payments, warnings };
+  if (payments.length > 1) warnings.push('MULTIPLE_RECIPIENTS');
+  return { payments, parameterIndices, warnings };
 }
 
 export function generateZip321(payment: Payment, validator: AddressValidator): string {

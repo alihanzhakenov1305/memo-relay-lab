@@ -52,6 +52,53 @@ describe('ZIP-321 derived cases', () => {
     }
   });
 });
+describe('ZIP-321 batches', () => {
+  const sample = derived[0].uri;
+  const fields = new URL(sample).searchParams;
+  const amount = fields.get('amount')!;
+  const memo = fields.get('memo')!;
+
+  it('keeps unsuffixed and indexed fields separate, including repeated destinations', () => {
+    const result = parseZip321(sample + '&memo.1=' + memo + '&address.1=' + U, validate);
+    expect(result.parameterIndices).toEqual(['', '1']);
+    expect(result.warnings).toEqual(['MULTIPLE_RECIPIENTS']);
+    expect(result.payments).toEqual([...parse(sample), { address: U, memo: decodeMemo(memo) }]);
+  });
+  it('orders sparse indices numerically and retains each recipient’s fields and scheme warning', () => {
+    const result = parseZip321(
+      'ZCASH:?memo.9999=' + memo + '&amount.2=' + amount + '&address.9999=' + U +
+      '&label.2=second&address.2=' + S + '&message.9999=last', validate,
+    );
+    expect(result.parameterIndices).toEqual(['2', '9999']);
+    expect(result.payments).toEqual([
+      { address: S, amount: parseAmount(amount), label: 'second' },
+      { address: U, memo: decodeMemo(memo), message: 'last' },
+    ]);
+    expect(result.warnings).toEqual(['NON_LOWERCASE_SCHEME', 'MULTIPLE_RECIPIENTS']);
+  });
+  it('does not treat a single indexed payment as a batch', () => {
+    const result = parseZip321('zcash:?address.7=' + U, validate);
+    expect(result.parameterIndices).toEqual(['7']);
+    expect(result.warnings).toEqual([]);
+  });
+  it.each(['0', '01', '10000', '-1'])('rejects invalid index .%s', (index) => {
+    rejects(sample + '&address.' + index + '=' + U, 'INVALID_PARAMETER');
+  });
+  it.each([
+    ['memo.2=' + memo, 'MISSING_ADDRESS'],
+    ['memo.1=' + memo + '=', 'INVALID_MEMO_BASE64URL'],
+    ['amount.1=' + amount + 'e0', 'INVALID_AMOUNT'],
+    ['Memo.1=' + memo, 'AMBIGUOUS_PARAMETER_CASE'],
+    ['address.1=' + U, 'DUPLICATE_PARAMETER'],
+    ['memo.1=' + memo + '&memo.1=' + memo, 'DUPLICATE_PARAMETER'],
+    ['req-future.1', 'UNKNOWN_REQUIRED_PARAMETER'],
+  ])('rejects the whole batch on %s', (query, code) => {
+    rejects(sample + '&address.1=' + U + '&' + query, code);
+  });
+  it('rejects a memo for a transparent second recipient', () => {
+    rejects(sample + '&address.1=' + T + '&memo.1=' + memo, 'TRANSPARENT_MEMO');
+  });
+});
 describe('precision and exact grammar', () => {
   it.each([['.5'], ['1.'], ['+1'], ['-0'], ['1e-8'], ['1,000'], ['1\n'], ['1.000000000']])('rejects amount %j', (s) => {
     expect(() => parseAmount(s)).toThrow('INVALID_AMOUNT');
