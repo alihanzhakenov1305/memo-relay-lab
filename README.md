@@ -17,7 +17,14 @@ It runs entirely in your browser. There is no server, no account and no tracking
 | Name | Role | GitHub |
 | --- | --- | --- |
 | [FILL_TEAM_MEMBER_NAME] | Author: protocol logic, watcher, NU8 research | [alihanzhakenov1305](https://github.com/alihanzhakenov1305) |
-| [FILL_TEAM_MEMBER_NAME] | Contributor: fixes, UI, CI, documentation | [FILL_GITHUB_HANDLE] |
+| Zhanbyrbai Muhiddin | Frontend & QA engineer: UI/UX design, bug fixes, test automation, CI, documentation | [r7z8zmzwdj-code](https://github.com/r7z8zmzwdj-code) |
+
+**Zhanbyrbai Muhiddin's contribution:**
+
+- Designed and built the current interface: the three-step workbench with the verdict on the first screen, light and dark themes, a phone layout, and a bundled typeface so the page renders the same on Windows, Linux and macOS.
+- Added the memo stress pack, mismatch diagnostics and the ZIP-302 memo type in the inspector.
+- Fixed the review findings: uppercase `ZCASH:` scheme, BIP-39 seed detection, hyphenated wallet names, zero-confirmation reporting, any-UTF-8 memos up to 512 bytes.
+- Set up GitHub Actions on Node 24 and 26, and wrote the English documentation and this README.
 
 ### Pre-event work and AI disclosure
 
