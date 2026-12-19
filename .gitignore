@@ -15,3 +15,5 @@ identity.txt
 /B/
 *.seed
 ops-private/
+audit/zip321-diff/node_modules/
+audit/zip321-diff/rust-harness/target/

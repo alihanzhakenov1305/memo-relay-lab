@@ -94,11 +94,24 @@ All five preserve the four bytes of `memo=77u_QQ` (`efbbbf41`). **This is a text
 
 **Scope.** During the baseline audit at `72d6da9425ac2c5aae912ce3c7075a16d7501580` (`memo-relay-lab@2.2.0`), `src/`, dependencies and tests remained frozen, so the 45 / 46 matrix above records that baseline behavior faithfully.
 
-**Resolution (branch `polish/final-audit`).** Fixed in [`src/address.ts`](../src/address.ts): all-uppercase Unified Addresses (`U1...`, `UTEST1...`) are now lowercased before decoding with `@elemental-zcash/zaddr_wasm_parser` and verified to decode to `type === 'unified'`, while mixed-case Bech32m UAs remain strictly rejected and Base58 transparent/Sprout addresses (`t1`, `t3`, `tm`, `t2`, `zc`, `zt`) preserve strict case-sensitivity. Covered by unit tests in [`src/address.unit.test.ts`](../src/address.unit.test.ts).
+**Resolution (resolved in current main, post-2.2.0).** Fixed in [`src/address.ts`](../src/address.ts): all-uppercase Unified Addresses (`U1...`, `UTEST1...`) are now lowercased before decoding with `@elemental-zcash/zaddr_wasm_parser` and verified to decode to `type === 'unified'`, while mixed-case Bech32m UAs remain strictly rejected and Base58 transparent/Sprout addresses (`t1`, `t3`, `tm`, `t2`, `zc`, `zt`) preserve strict case-sensitivity. Covered by unit tests in [`src/address.unit.test.ts`](../src/address.unit.test.ts).
 
 ## 4. Reproducibility
 
-The original harness and raw results are external to this repository. To reconstruct the comparison, use an isolated directory and a read-only checkout at the Lab commit above.
+A self-contained harness is checked in under [`audit/zip321-diff/`](../audit/zip321-diff/) (root `package.json` runtime dependencies are untouched), with the full 46-URI × 5-implementation output committed in [`audit/zip321-diff/results.json`](../audit/zip321-diff/results.json):
+
+```sh
+npm --prefix audit/zip321-diff ci
+npm run audit:zip321
+```
+
+Without a Rust toolchain, run `node audit/zip321-diff/run.mjs --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline) and that `F-01`–`F-09` match `results.json` case-for-case.
+
+- **Vectors:** [`audit/zip321-diff/vectors.json`](../audit/zip321-diff/vectors.json) (13 official, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups = 46 URIs).
+- **Isolated JS pins:** [`audit/zip321-diff/package.json`](../audit/zip321-diff/package.json) + `package-lock.json` (`zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1`), plus vendored dependency-free `shielded-zec-checkout@887c6fb` under [`audit/zip321-diff/vendor/shielded-zec-checkout/`](../audit/zip321-diff/vendor/shielded-zec-checkout/).
+- **Isolated Rust harness:** [`audit/zip321-diff/rust-harness/`](../audit/zip321-diff/rust-harness/) (`Cargo.toml`, `Cargo.lock`, `src/main.rs`) pinning `zip321 = "0.11.0"` and `zcash_protocol = "0.12.1"`.
+
+For reference, the historical manual reconstruction steps were:
 
 1. **Install the JS comparisons.**
    ```sh

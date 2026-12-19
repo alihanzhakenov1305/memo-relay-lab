@@ -1,0 +1,14 @@
+{
+  "name": "zip321-diff-audit",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Isolated differential ZIP-321 & ZIP-302 parser audit harness for Memo Relay Lab",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@z-labs/zip321": "0.1.1",
+    "zcash-zip321": "0.1.1"
+  }
+}
