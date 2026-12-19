@@ -49,7 +49,8 @@ runbook. AI output is not evidence of a successful Testnet transfer.
   the transaction mined post-NU8 (`42e13092`). We recorded the redacted result
   and UX note in the compatibility matrix and updated this README while keeping
   application code frozen. Simulated runs and unverified wallet handoffs are
-  labeled separately.
+  labeled separately. The [ZIP-321 and ZIP-302 audit](docs/findings.md)
+  compares five parsers across 46 URIs.
 
 ## 2. Project Description
 
@@ -191,6 +192,8 @@ For `ZKool 6.40.1+416`, two separate facts are recorded without merging them int
 - **Separate sender-side check:** Read-only sender-side `lightwalletd` sync (`testnet.zec.rocks:443`, `LIGHTWALLETD_ONLY`) reported the transaction mined post-NU8 (`42e13092`).
 
 Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
+
+The [parser matrix](docs/findings.md#2-cross-parser-compatibility-matrix) compares URI acceptance and decoded memo text.
 
 For an imported observation, `CONFIRMED` means the file supplies internally consistent chain metadata labeled `VALIDATING_NODE`. The offline browser cannot authenticate the wallet or node that produced the file, query a node or independently establish finality.
 

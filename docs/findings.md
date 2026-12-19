@@ -1,0 +1,144 @@
+# Differential ZIP-321 & ZIP-302 Parser Audit
+
+**Memo Relay Lab agreed with Rust on 45 of 46 URIs.** The lab rejected one valid uppercase Testnet Unified Address (F-10). On all 22 URIs both accepted, padded memo bytes and decoded text matched.
+
+**Other differences.** `zcash-zip321` matched Rust on acceptance and text. Checkout rejected an arbitrary-data memo that `@z-labs/zip321` decoded as `U+FFFD` (F-06–F-07). `@z-labs/zip321` accepted 17 additional URIs (F-01–F-05). Both Checkout and `@z-labs/zip321` dropped a leading BOM and retained trailing NULs in text (F-08–F-09).
+
+This client-side comparison uses public fixtures and synthetic inputs. Wallet rendering and on-chain delivery are outside scope.
+
+## 1. Scope & Environment
+
+- **Run** — 2026-12-19 UTC, Windows NT 10.0.26300 x64, Node.js 24.13.1, WSL2 with `rustc 1.100.1 (20ddd0171 2026-11-25)`.
+- **Corpus** — 13 official examples (`O01`–`O13`), 10 derived cases (`D01`–`D10`), 9 [Stress Pack](../src/stress.ts) cases and 14 adversarial URIs in 10 groups.
+- **Provenance** — All 23 [fixture URIs](../fixtures/zip321.json) match the run. All 13 official examples match the [pinned ZIP-321](../fixtures/upstream/zip-0321.rst) after joining wrapped lines. SHA-256 prefixes are `ab554846a9aab630` (JSON) and `0b45f783fadd9b16` (RST).
+
+| Parser | Version or commit | Entry points |
+| --- | --- | --- |
+| `rust-zip321` (Rust) | `zip321 0.11.0`, `zcash_protocol 0.12.1`, `zcash_address 0.15.1` | `TransactionRequest::from_uri`, `Memo::try_from` |
+| `zcash-zip321` | `0.1.1` | `parsePaymentRequest` (default address checks), `memoText` |
+| `memo-relay-lab` (Lab) | `2.2.0` at `72d6da9425ac2c5aae912ce3c7075a16d7501580` | [`parseZip321`](../src/zip321.ts), [`classifyMemo`](../src/zip302.ts), bundled WASM validator |
+| `shielded-zec-checkout` (Checkout) | `887c6fb2441801351d3709fdcc6206e2fac9a06d` | `parsePaymentURI` |
+| `@z-labs/zip321` | `0.1.1` | `parsePaymentUri` |
+
+## 2. Cross-Parser Compatibility Matrix
+
+The first five numeric columns show **accepted / rejected**. Agreement includes shared rejections. Rust's `from_uri` determines acceptance. Its separate `Memo::try_from` result supplies the text baseline. **Text differences** count URIs with any differing payment string (including absent text) among jointly accepted URIs.
+
+| Parser | Total (46) | Official (13) | Derived (10) | Stress (9) | Adversarial (14) | Agreement vs Rust | Acceptance differences | Text differences / both accepted |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `rust-zip321 0.11.0` | 23 / 23 | 2 / 11 | 3 / 7 | 9 / 0 | 9 / 5 | 46 / 46 | 0 | 0 / 23 |
+| `zcash-zip321@0.1.1` | 23 / 23 | 2 / 11 | 3 / 7 | 9 / 0 | 9 / 5 | 46 / 46 | 0 | 0 / 23 |
+| `memo-relay-lab@2.2.0` | 22 / 24 | 2 / 11 | 3 / 7 | 9 / 0 | 8 / 6 | 45 / 46 | 1 (F-10) | 0 / 22 |
+| `shielded-zec-checkout@887c6fb` | 22 / 24 | 2 / 11 | 3 / 7 | 9 / 0 | 8 / 6 | 45 / 46 | 1 (F-06) | 2 / 22 |
+| `@z-labs/zip321@0.1.1` | 40 / 6 | 11 / 2 | 8 / 2 | 9 / 0 | 12 / 2 | 29 / 46 | 17 (F-01–F-05) | 3 / 23 |
+
+**All five parsers** preserved bytes and text for the nine stress cases, 511- and 512-byte memos, distinct NFC/NFD forms and CRLF. All rejected duplicate parameters (`O07`, `O08`, `D10`, `EDGE-DUP-AMT`) and nine fractional digits (`D04`, `EDGE-OVER-PREC-AMT`).
+
+**Comparison detail.** For every URI jointly accepted with Rust, amounts and zero-padded memo fields matched across all payments. The harness recovered bytes from encoded memo strings for Checkout and `@z-labs/zip321`. For `O02`, Lab and Checkout used indices `""` and `"1"`. The others used `0` and `1`. Both recipients matched.
+
+## 3. Numbered Findings
+
+### F-01–F-05 — 17 URIs accepted only by `@z-labs/zip321`
+
+[ZIP-321](https://zips.z.cash/zip-0321) defines the URI grammar, per-payment checks and memo limits. The other four parsers rejected all 17 URIs.
+
+| Finding | Vectors | Rule and observation |
+| --- | --- | --- |
+| **F-01 · Base64URL padding** | `D09` (`QQ==`), `EDGE-B64-PAD` (`YQ==`) | ZIP-321 forbids `=` padding. The parser catches the decoder error and returns the encoded memo without text (`dist/index.js:143–150`). |
+| **F-02 · Oversized memo** | `D07`, `EDGE-LEN-513` | The limit is 512 decoded bytes. Both 684-character inputs decode to 513 bytes of `0x41`. The parser returns 513 `A`s. |
+| **F-03 · Required parameters** | `D02`, `O13`, `O03` | The parser stores required fields in `params` without interpreting them (`dist/index.js:156–157`). An unknown `req-future` invalidates `D02`. `O13` must be rejected for the same-index `amount` / `req-asset` conflict alone. It also uses invalid Base64URL (`@`, `!`) and targets Sapling. Custom assets require a UA with an Orchard receiver. See `O03` below. |
+| **F-04 · Missing recipients** | `O04`, `O05` | Each payment needs an address at its own index. The parser returns two payments for `O04` (index 0 lacks an address) and three for `O05` (index 1 lacks an address). |
+| **F-04 · URI syntax** | `O06`, `O09`–`O12` | The parser accepts forbidden `.0` indices and `//` paths. It reads `amount=1%30` as 10 ZEC, keeps `%61mount` as an extra key and accepts a path starting with `%74`. ZIP-321 excludes percent escapes in amounts, names and addresses. |
+| **F-05 · Addresses and memos** | `D05`, `D08`, `EDGE-UA-MIXED` | `D05` contains forbidden underscores. `D08` attaches a memo to a transparent recipient, invalidating the URI. Mixed case fails ZIP-316 (F-10). ZIP-321 recommends address validation (**SHOULD**) and requires its URI grammar. |
+
+#### F-03 detail — Why four parsers rejected `O03`
+
+The 535-character URI in [`official[2].uri`](../fixtures/zip321.json#L25-L32) joins [ZIP-321 lines 347–350](../fixtures/upstream/zip-0321.rst#L347-L350). It pairs `address` with `req-asset` and `address.1` with `req-asset.1`. Neither payment has an `amount` parameter.
+
+The specification lists this example as valid. Independent checks found that both addresses fail the Bech32m checksum. `req-asset` has 100 characters (75 bytes). `req-asset.1` has 99 and yields only 74 bytes under permissive Base64URL decoding. The example describes 75 bytes (1 version + 8 amount + 66 asset ID). Acceptance alone cannot establish custom-asset support.
+
+| Parser | Result on the original URI |
+| --- | --- |
+| Lab | `UNSUPPORTED_ASSET` before address validation. |
+| `zcash-zip321` | `INVALID_ADDRESS` on the first address. |
+| Checkout | `ADDRESS_INVALID` on the first address. |
+| Rust | Query `ParseError` (`Eof`) with input still starting at `address=`. The same error occurs with just the first address. With the valid fixture UA and the first asset alone, the error moves to `&req-asset=`. |
+| `@z-labs/zip321` | Two payments, each with an opaque `req-asset` value and no ZEC amount. |
+
+### F-06 and F-07 — Arbitrary data (`EDGE-NON-UTF8`)
+
+`memo=_w` carries one byte, `ff`. ZIP-321 permits it for this shielded recipient. After zero-filling, [ZIP-302](https://zips.z.cash/zip-0302) treats `0xFF` as an arbitrary-data marker with 511 unconstrained bytes. Readers should make no further assumptions about the format.
+
+- **F-06 · URI rejection.** Checkout applies fatal UTF-8 decoding to `ff` (`src/zip321.js:403`) and returns `MEMO_INVALID_UTF8`. The other four accept.
+- **F-07 · Text substitution.** `@z-labs/zip321` retains `_w`, but its nonfatal `TextDecoder` returns `U+FFFD` (`dist/index.js:146`). Rust, Lab and `zcash-zip321` return no text. Rust and Lab classify the field as `ARBITRARY`.
+
+### F-08 — Leading BOM (`EDGE-BOM`)
+
+All five preserve the four bytes of `memo=77u_QQ` (`efbbbf41`). **This is a text decoding difference.**
+
+- **Standard.** ZIP-302 requires UTF-8 decoding for this field and gives no BOM-specific display rule. [RFC 3629 §6](https://datatracker.ietf.org/doc/html/rfc3629#section-6) allows initial `U+FEFF` to be text or a signature. It advises against stripping a signature without good reason and allows ignoring it for display.
+- **Rust, Lab and `zcash-zip321`** return `[U+FEFF, U+0041]`. `zcash_protocol` uses `str::from_utf8` on the trimmed slice. Both JS decoders set `ignoreBOM: true`.
+- **Checkout and `@z-labs/zip321`** return `"A"` (`[U+0041]`). The [WHATWG TextDecoder](https://encoding.spec.whatwg.org/#interface-textdecoder) default (`ignoreBOM: false`) consumes a leading BOM. All five retain the embedded `U+FEFF` in `STRESS-zero-width`.
+
+### F-09 — Trailing NULs (`EDGE-TRAIL-NUL`)
+
+**Bytes.** `memo=QQAA` decodes to `41 00 00` (3 bytes). ZIP-321 adds 509 zeros, yielding `41` followed by 511 zeros. All four JS results retain `QQAA` (`410000`). Rust stores 512 bytes in `MemoBytes`, exposes `41` (1 byte) via `as_slice()` and re-encodes it as `QQ`.
+
+**Text.** For a first byte ≤ `0xF4`, ZIP-302 readers **MUST** remove all trailing zeros before UTF-8 decoding, including the two supplied in the URI. Rust, Lab and `zcash-zip321` return `"A"` (`[U+0041]`). Checkout and `@z-labs/zip321` return `"A\u0000\u0000"` (`[U+0041, U+0000, U+0000]`).
+
+### F-10 — Lab rejects an uppercase Testnet UA (`EDGE-UA-UPPER`)
+
+**Rule.** [BIP-350](https://bips.dev/350/) changes the Bech32 checksum. [ZIP-316](https://zips.z.cash/zip-0316) uses Bech32m with [ZIP-173](https://zips.z.cash/zip-0173) case rules and lifts the 90-character limit. Encoders emit lowercase. Decoders treat all-uppercase input as lowercase, including the human-readable part, and must reject mixed case.
+
+**Observed.** In `@elemental-zcash/zaddr_wasm_parser@0.2.0`, `is_valid_zcash_address()` returned `true` for the lowercase fixture and `false` for its uppercase and mixed-case forms. Lab reports `INVALID_ADDRESS` for both. Rust accepts uppercase and returns lowercase. The other three JS parsers accept and retain uppercase. Only `@z-labs/zip321` accepts mixed case.
+
+**Scope.** `src/`, dependencies and tests remain frozen. This audit records the decoder behavior without changing it.
+
+## 4. Reproducibility
+
+The original harness and raw results are external to this repository. To reconstruct the comparison, use an isolated directory and a read-only checkout at the Lab commit above.
+
+1. **Install the JS comparisons.**
+   ```sh
+   npm install --save-exact zcash-zip321@0.1.1 @z-labs/zip321@0.1.1
+   git clone https://github.com/Mgarpy/shielded-zec-checkout.git
+   git -C shielded-zec-checkout checkout 887c6fb2441801351d3709fdcc6206e2fac9a06d
+   ```
+
+2. **Prepare the Rust runner.** Use the versions in §1. For each `{id, uri}`, capture `from_uri` success or error. For each memo, record `as_array()`, `as_slice()`, `memo_to_base64()` and `Memo::try_from` separately.
+
+3. **Build the inputs.** Use `U = addresses.U` from the JSON fixture, the public Orchard-only Testnet UA.
+
+    - Load all 23 URIs from `fixtures/zip321.json` (`official` + `derived`) verbatim.
+    - Encode the nine `STRESS_CASES` memos as unpadded Base64URL of UTF-8. Use `zcash:<U>?amount=0.0001&memo=<value>`.
+    - Add 14 edge cases using the same template. For the two amount cases replace the whole query.
+
+   | Edge cases | Input |
+   | --- | --- |
+   | `EDGE-BOM`, `EDGE-B64-PAD`, `EDGE-NON-UTF8`, `EDGE-TRAIL-NUL` | `77u_QQ`, `YQ==`, `_w`, `QQAA` respectively |
+   | `EDGE-LEN-511`, `EDGE-LEN-512`, `EDGE-LEN-513` | `Buffer.alloc(n, 0x41).toString('base64url')` for each length |
+   | `EDGE-NFC`, `EDGE-NFD`, `EDGE-CRLF` | `w6k` (`c3a9`), `ZcyB` (`65cc81`), `QQ0KQg` (`410d0a42`) |
+   | `EDGE-UA-UPPER`, `EDGE-UA-MIXED` | `QQ` with all of `U` uppercased, then only its first five letters uppercased |
+   | `EDGE-DUP-AMT`, `EDGE-OVER-PREC-AMT` | `amount=0.1&amount=0.2`, `amount=0.000000001` |
+
+4. **Run all five entry points** and join by case ID. Compare each payment's address, zatoshi amount, padded memo field and text code points separately. Count each URI once per metric.
+
+### Quick check with Node.js 24
+
+From the isolated directory, export `LAB` as the path to the Lab checkout root. This checks F-01 and F-06–F-09 without the Rust runner.
+
+```sh
+node --input-type=module <<'JS'
+import { readFileSync } from 'node:fs'
+import { parsePaymentUri } from '@z-labs/zip321'
+import checkout from './shielded-zec-checkout/src/zip321.js'
+const { addresses: { U } } = JSON.parse(readFileSync(process.env.LAB + '/fixtures/zip321.json', 'utf8'))
+for (const m of ['YQ==', '_w', '77u_QQ', 'QQAA']) {
+  const uri = 'zcash:' + U + '?amount=0.0001&memo=' + m
+  const points = s => s == null ? null : Array.from(s, c => c.codePointAt(0).toString(16))
+  console.log(m, '@z-labs', points(parsePaymentUri(uri).payments[0].memoText))
+  try { console.log(m, 'Checkout', points(checkout.parsePaymentURI(uri).payments[0].memo)) }
+  catch (e) { console.log(m, 'Checkout', e.code) }
+}
+JS
+```
