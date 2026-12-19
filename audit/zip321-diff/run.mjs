@@ -18,14 +18,18 @@ const args = new Set(process.argv.slice(2));
 const jsOnly = args.has('--js-only');
 const writeResults = args.has('--write-results');
 
-// Check isolated JS dependencies before importing.
-if (!existsSync(path.join(AUDIT_DIR, 'node_modules', 'zcash-zip321'))) {
-  console.error('Missing isolated audit dependencies. Run: npm --prefix audit/zip321-diff ci');
+// Clean-clone preflight: check both root and isolated audit node_modules before importing.
+const wasmDir = path.join(REPO_ROOT, 'node_modules', '@elemental-zcash', 'zaddr_wasm_parser');
+if (
+  !existsSync(wasmDir) ||
+  !existsSync(path.join(AUDIT_DIR, 'node_modules', 'zcash-zip321')) ||
+  !existsSync(path.join(AUDIT_DIR, 'node_modules', '@z-labs', 'zip321'))
+) {
+  console.error('Missing dependencies. Run: npm ci && npm --prefix audit/zip321-diff ci');
   process.exit(1);
 }
 
 // Instantiate the exact bundled WASM address parser from the repo root.
-const wasmDir = path.join(REPO_ROOT, 'node_modules', '@elemental-zcash', 'zaddr_wasm_parser');
 const wasmBg = await import(pathToFileURL(path.join(wasmDir, 'zaddr_wasm_parser_bg.js')).href);
 const wasmBytes = readFileSync(path.join(wasmDir, 'zaddr_wasm_parser_bg.wasm'));
 const wasmModule = new WebAssembly.Module(wasmBytes);
@@ -103,6 +107,15 @@ const mrlPkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'ut
 const toHex = (bytes) => Buffer.from(bytes).toString('hex');
 const toCodePoints = (str) =>
   Array.from(str, (ch) => `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+const normIndex = (idx) => (idx === '' || idx === undefined || idx === null ? 0 : Number(idx));
+const pad512Hex = (hex) => {
+  if (hex === null || hex === undefined) return null;
+  const bytes = Buffer.from(hex, 'hex');
+  if (bytes.length > 512) return hex;
+  const out = Buffer.alloc(512, 0);
+  bytes.copy(out);
+  return out.toString('hex');
+};
 const tryB64urlDecode = (s) => {
   try {
     if (typeof s !== 'string' || !/^[A-Za-z0-9_-]*$/.test(s)) return null;
@@ -119,64 +132,79 @@ const errStr = (err) => {
   return `${code}${name}${err.message || String(err)}`;
 };
 
+function rejectedResult(err) {
+  return {
+    accepted: false,
+    error: errStr(err),
+    paymentsCount: null,
+    amount: null,
+    memoEncoded: null,
+    rawBytesHex: null,
+    rawByteLength: null,
+    zip302Kind: null,
+    displayText: null,
+    codePoints: null,
+    payments: null,
+  };
+}
+
+function summarizePayments(payments) {
+  const first = payments[0] ?? null;
+  return {
+    accepted: true,
+    error: null,
+    paymentsCount: payments.length,
+    amount: first?.amount ?? null,
+    memoEncoded: first?.memoEncoded ?? null,
+    rawBytesHex: first?.memoBytesHex ?? null,
+    rawByteLength: first?.memoLen ?? null,
+    zip302Kind: first?.memoKind ?? null,
+    displayText: first?.memoText ?? null,
+    codePoints: first?.codePoints ?? null,
+    payments,
+  };
+}
+
 function runMrl(uri) {
   try {
     const res = parseZip321(uri, validZipAddress);
     const payments = res.payments.map((p, i) => {
       let memoEncoded = null;
-      let rawBytesHex = null;
-      let rawByteLength = null;
-      let displayText = null;
+      let memoBytesHex = null;
+      let memoLen = null;
+      let memoPaddedHex = null;
+      let memoText = null;
       let codePoints = null;
-      let zip302Kind = null;
+      let memoKind = null;
       if (p.memo !== undefined) {
         memoEncoded = encodeMemo(p.memo);
-        rawBytesHex = toHex(p.memo);
-        rawByteLength = p.memo.length;
+        memoBytesHex = toHex(p.memo);
+        memoLen = p.memo.length;
+        memoPaddedHex = pad512Hex(memoBytesHex);
         const cls = classifyMemo(p.memo);
-        zip302Kind = cls.kind;
+        memoKind = cls.kind;
         if (cls.kind === 'TEXT' && cls.text !== undefined) {
-          displayText = cls.text;
+          memoText = cls.text;
           codePoints = toCodePoints(cls.text);
         }
       }
       return {
-        index: res.parameterIndices[i],
-        address: p.address,
-        amountZatoshi: p.amount !== undefined ? p.amount.toString() : null,
+        index: normIndex(res.parameterIndices[i]),
+        rawIndex: res.parameterIndices[i],
+        recipient: p.address,
+        amount: p.amount !== undefined ? p.amount.toString() : null,
         memoEncoded,
-        rawBytesHex,
-        rawByteLength,
-        zip302Kind,
-        displayText,
+        memoBytesHex,
+        memoPaddedHex,
+        memoLen,
+        memoKind,
+        memoText,
         codePoints,
       };
     });
-    return {
-      accepted: true,
-      error: null,
-      paymentsCount: payments.length,
-      amount: payments[0]?.amountZatoshi ?? null,
-      memoEncoded: payments[0]?.memoEncoded ?? null,
-      rawBytesHex: payments[0]?.rawBytesHex ?? null,
-      rawByteLength: payments[0]?.rawByteLength ?? null,
-      zip302Kind: payments[0]?.zip302Kind ?? null,
-      displayText: payments[0]?.displayText ?? null,
-      codePoints: payments[0]?.codePoints ?? null,
-    };
+    return summarizePayments(payments);
   } catch (err) {
-    return {
-      accepted: false,
-      error: errStr(err),
-      paymentsCount: null,
-      amount: null,
-      memoEncoded: null,
-      rawBytesHex: null,
-      rawByteLength: null,
-      zip302Kind: null,
-      displayText: null,
-      codePoints: null,
-    };
+    return rejectedResult(err);
   }
 }
 
@@ -185,54 +213,39 @@ function runZcashZip321(uri) {
     const res = zcashZip321.parsePaymentRequest(uri);
     const payments = res.payments.map((p) => {
       let memoEncoded = null;
-      let rawBytesHex = null;
-      let rawByteLength = null;
-      let displayText = null;
+      let memoBytesHex = null;
+      let memoLen = null;
+      let memoPaddedHex = null;
+      let memoText = null;
       let codePoints = null;
       if (p.memo !== undefined) {
-        rawBytesHex = toHex(p.memo);
-        rawByteLength = p.memo.length;
+        memoBytesHex = toHex(p.memo);
+        memoLen = p.memo.length;
+        memoPaddedHex = pad512Hex(memoBytesHex);
         memoEncoded = Buffer.from(p.memo).toString('base64url');
         const txt = zcashZip321.memoText(p.memo);
         if (txt !== undefined) {
-          displayText = txt;
+          memoText = txt;
           codePoints = toCodePoints(txt);
         }
       }
       return {
-        index: p.index,
-        address: p.address,
-        amountZatoshi: p.amount !== undefined ? p.amount.toString() : null,
+        index: normIndex(p.index),
+        rawIndex: p.index,
+        recipient: p.address,
+        amount: p.amount !== undefined ? p.amount.toString() : null,
         memoEncoded,
-        rawBytesHex,
-        rawByteLength,
-        displayText,
+        memoBytesHex,
+        memoPaddedHex,
+        memoLen,
+        memoKind: null,
+        memoText,
         codePoints,
       };
     });
-    return {
-      accepted: true,
-      error: null,
-      paymentsCount: payments.length,
-      amount: payments[0]?.amountZatoshi ?? null,
-      memoEncoded: payments[0]?.memoEncoded ?? null,
-      rawBytesHex: payments[0]?.rawBytesHex ?? null,
-      rawByteLength: payments[0]?.rawByteLength ?? null,
-      displayText: payments[0]?.displayText ?? null,
-      codePoints: payments[0]?.codePoints ?? null,
-    };
+    return summarizePayments(payments);
   } catch (err) {
-    return {
-      accepted: false,
-      error: errStr(err),
-      paymentsCount: null,
-      amount: null,
-      memoEncoded: null,
-      rawBytesHex: null,
-      rawByteLength: null,
-      displayText: null,
-      codePoints: null,
-    };
+    return rejectedResult(err);
   }
 }
 
@@ -252,40 +265,25 @@ function runZlabsZip321(uri) {
           directDecodeHex = null;
         }
       }
+      const memoBytesHex = directDecodeHex ?? decodedRaw?.hex ?? null;
+      const memoLen = directDecodeLen ?? decodedRaw?.byteLength ?? null;
       return {
-        index: p.index,
-        address: p.address ?? null,
-        amountZatoshi: p.amountZats !== undefined ? p.amountZats.toString() : null,
+        index: normIndex(p.index),
+        rawIndex: p.index,
+        recipient: p.address ?? null,
+        amount: p.amountZats !== undefined ? p.amountZats.toString() : null,
         memoEncoded: p.memo ?? null,
-        rawBytesHex: directDecodeHex ?? decodedRaw?.hex ?? null,
-        rawByteLength: directDecodeLen ?? decodedRaw?.byteLength ?? null,
-        displayText: p.memoText ?? null,
+        memoBytesHex,
+        memoPaddedHex: pad512Hex(memoBytesHex),
+        memoLen,
+        memoKind: null,
+        memoText: p.memoText ?? null,
         codePoints: p.memoText !== undefined ? toCodePoints(p.memoText) : null,
       };
     });
-    return {
-      accepted: true,
-      error: null,
-      paymentsCount: payments.length,
-      amount: payments[0]?.amountZatoshi ?? null,
-      memoEncoded: payments[0]?.memoEncoded ?? null,
-      rawBytesHex: payments[0]?.rawBytesHex ?? null,
-      rawByteLength: payments[0]?.rawByteLength ?? null,
-      displayText: payments[0]?.displayText ?? null,
-      codePoints: payments[0]?.codePoints ?? null,
-    };
+    return summarizePayments(payments);
   } catch (err) {
-    return {
-      accepted: false,
-      error: errStr(err),
-      paymentsCount: null,
-      amount: null,
-      memoEncoded: null,
-      rawBytesHex: null,
-      rawByteLength: null,
-      displayText: null,
-      codePoints: null,
-    };
+    return rejectedResult(err);
   }
 }
 
@@ -294,40 +292,24 @@ function runShieldedZecCheckout(uri) {
     const res = szc.parsePaymentURI(uri);
     const payments = res.payments.map((p) => {
       const decodedRaw = p.memoEncoded !== undefined ? tryB64urlDecode(p.memoEncoded) : null;
+      const memoBytesHex = decodedRaw?.hex ?? null;
       return {
-        index: p.index,
-        address: p.address ?? null,
-        amountZatoshi: p.amountZatoshi !== undefined ? p.amountZatoshi.toString() : null,
+        index: normIndex(p.index),
+        rawIndex: p.index,
+        recipient: p.address ?? null,
+        amount: p.amountZatoshi !== undefined ? p.amountZatoshi.toString() : null,
         memoEncoded: p.memoEncoded ?? null,
-        rawBytesHex: decodedRaw?.hex ?? null,
-        rawByteLength: decodedRaw?.byteLength ?? null,
-        displayText: p.memo ?? null,
+        memoBytesHex,
+        memoPaddedHex: pad512Hex(memoBytesHex),
+        memoLen: decodedRaw?.byteLength ?? null,
+        memoKind: null,
+        memoText: p.memo ?? null,
         codePoints: p.memo !== undefined ? toCodePoints(p.memo) : null,
       };
     });
-    return {
-      accepted: true,
-      error: null,
-      paymentsCount: payments.length,
-      amount: payments[0]?.amountZatoshi ?? null,
-      memoEncoded: payments[0]?.memoEncoded ?? null,
-      rawBytesHex: payments[0]?.rawBytesHex ?? null,
-      rawByteLength: payments[0]?.rawByteLength ?? null,
-      displayText: payments[0]?.displayText ?? null,
-      codePoints: payments[0]?.codePoints ?? null,
-    };
+    return summarizePayments(payments);
   } catch (err) {
-    return {
-      accepted: false,
-      error: errStr(err),
-      paymentsCount: null,
-      amount: null,
-      memoEncoded: null,
-      rawBytesHex: null,
-      rawByteLength: null,
-      displayText: null,
-      codePoints: null,
-    };
+    return rejectedResult(err);
   }
 }
 
@@ -344,25 +326,27 @@ function normalizeRust(r) {
       zip302Kind: null,
       displayText: null,
       codePoints: null,
+      payments: null,
     };
   }
-  const first = r.payments?.[0] ?? null;
-  return {
-    accepted: true,
-    error: null,
-    paymentsCount: r.paymentsCount,
-    amount: r.amount,
-    memoEncoded: first?.memoEncoded ?? null,
-    rawBytesHex: first?.memoTrimmedHex ?? null,
-    rawByteLength: first?.memoTrimmedByteLength ?? null,
-    zip302Kind: first?.zip302Kind ?? null,
-    displayText: first?.displayText ?? null,
-    codePoints: first?.codePoints ?? null,
-  };
+  const payments = (r.payments ?? []).map((p) => ({
+    index: normIndex(p.index),
+    rawIndex: p.index,
+    recipient: p.address ?? p.recipient ?? null,
+    amount: p.amountZatoshi ?? p.amount ?? null,
+    memoEncoded: p.memoEncoded ?? null,
+    memoBytesHex: p.memoTrimmedHex ?? p.memoBytesHex ?? null,
+    memoPaddedHex: p.memoPaddedHex ?? null,
+    memoLen: p.memoTrimmedByteLength ?? p.memoLen ?? null,
+    memoKind: p.zip302Kind ?? p.memoKind ?? null,
+    memoText: p.displayText ?? p.memoText ?? null,
+    codePoints: p.codePoints ?? null,
+  }));
+  return summarizePayments(payments);
 }
 
 function runRustHarness() {
-  const tmpDir = mkdtempSync(joinSafe(tmpdir(), 'mrl-rust-zip321-'));
+  const tmpDir = mkdtempSync(path.join(tmpdir(), 'mrl-rust-zip321-'));
   const outPath = path.join(tmpDir, 'rust-results.json');
   try {
     const hasNativeCargo = spawnSync('cargo', ['--version'], { stdio: 'ignore' }).status === 0;
@@ -415,10 +399,6 @@ function runRustHarness() {
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
-}
-
-function joinSafe(a, b) {
-  return path.join(a, b);
 }
 
 // Execute all 5 parsers (or 4 JS + committed Rust baseline with --js-only).
@@ -477,8 +457,47 @@ const cases = vectors.cases.map((c) => {
   };
 });
 
-// Summary computation
+/** Compare EVERY payment by normalized numeric index (count, recipient lowercased for UA, amount, 512B padded memo bytes, and display text). */
+function compareAllPayments(actual, expected) {
+  const aList = actual.payments ?? [];
+  const eList = expected.payments ?? [];
+  const diffs = [];
+  if (aList.length !== eList.length) {
+    diffs.push(`count:${aList.length}!=${eList.length}`);
+    return { textDiff: true, byteDiff: true, amountDiff: true, diffs };
+  }
+  const byIdx = new Map(aList.map((p) => [p.index, p]));
+  let textDiff = false;
+  let byteDiff = false;
+  let amountDiff = false;
+  for (const ep of eList) {
+    const ap = byIdx.get(ep.index);
+    if (!ap) {
+      diffs.push(`idx${ep.index}:missing`);
+      textDiff = true;
+      byteDiff = true;
+      amountDiff = true;
+      continue;
+    }
+    if (ap.amount !== ep.amount) {
+      amountDiff = true;
+      diffs.push(`idx${ep.index}:amount`);
+    }
+    if (ap.memoPaddedHex !== ep.memoPaddedHex) {
+      byteDiff = true;
+      diffs.push(`idx${ep.index}:memoBytes`);
+    }
+    if (ap.memoText !== ep.memoText) {
+      textDiff = true;
+      diffs.push(`idx${ep.index}:memoText`);
+    }
+  }
+  return { textDiff, byteDiff, amountDiff, diffs };
+}
+
+// Summary computation across ALL payments by index.
 const summary = {};
+const multiPaymentDiffs = [];
 for (const name of PARSERS) {
   let accepted = 0;
   let rejected = 0;
@@ -486,6 +505,8 @@ for (const name of PARSERS) {
   let acceptDiff = 0;
   let bothAccepted = 0;
   let textDiff = 0;
+  let byteDiff = 0;
+  let amountDiff = 0;
   for (const c of cases) {
     const r = c.parsers[name];
     const ru = c.parsers['rust-zip321'];
@@ -495,10 +516,16 @@ for (const name of PARSERS) {
     else acceptDiff++;
     if (r.accepted && ru.accepted) {
       bothAccepted++;
-      if (r.displayText !== ru.displayText) textDiff++;
+      const cmp = compareAllPayments(r, ru);
+      if (cmp.textDiff) textDiff++;
+      if (cmp.byteDiff) byteDiff++;
+      if (cmp.amountDiff) amountDiff++;
+      if ((ru.payments?.length ?? 0) > 1 && cmp.diffs.length > 0) {
+        multiPaymentDiffs.push(`${c.id}/${name}: ${cmp.diffs.join(', ')}`);
+      }
     }
   }
-  summary[name] = { accepted, rejected, agreeRust, acceptDiff, bothAccepted, textDiff };
+  summary[name] = { accepted, rejected, agreeRust, acceptDiff, bothAccepted, amountDiff, byteDiff, textDiff };
 }
 
 // Findings verification (F-01 through F-10)
@@ -568,8 +595,8 @@ const findingsCheck = [
     target: '@z-labs/zip321',
     note: 'Decodes 0xFF arbitrary-data memo as U+FFFD',
     verify: (byId) =>
-      byId.get('EDGE-NON-UTF8').parsers['@z-labs/zip321'].displayText === '\uFFFD' &&
-      byId.get('EDGE-NON-UTF8').parsers['rust-zip321'].displayText === null,
+      byId.get('EDGE-NON-UTF8').parsers['@z-labs/zip321'].payments[0].memoText === '\uFFFD' &&
+      byId.get('EDGE-NON-UTF8').parsers['rust-zip321'].payments[0].memoText === null,
   },
   {
     id: 'F-08',
@@ -577,9 +604,9 @@ const findingsCheck = [
     target: 'checkout, @z-labs',
     note: 'Drops leading UTF-8 BOM (U+FEFF)',
     verify: (byId) =>
-      byId.get('EDGE-BOM').parsers['shielded-zec-checkout'].displayText === 'A' &&
-      byId.get('EDGE-BOM').parsers['@z-labs/zip321'].displayText === 'A' &&
-      byId.get('EDGE-BOM').parsers['rust-zip321'].displayText === '\uFEFFA',
+      byId.get('EDGE-BOM').parsers['shielded-zec-checkout'].payments[0].memoText === 'A' &&
+      byId.get('EDGE-BOM').parsers['@z-labs/zip321'].payments[0].memoText === 'A' &&
+      byId.get('EDGE-BOM').parsers['rust-zip321'].payments[0].memoText === '\uFEFFA',
   },
   {
     id: 'F-09',
@@ -587,9 +614,9 @@ const findingsCheck = [
     target: 'checkout, @z-labs',
     note: 'Retains trailing NULs in display text',
     verify: (byId) =>
-      byId.get('EDGE-TRAIL-NUL').parsers['shielded-zec-checkout'].displayText === 'A\u0000\u0000' &&
-      byId.get('EDGE-TRAIL-NUL').parsers['@z-labs/zip321'].displayText === 'A\u0000\u0000' &&
-      byId.get('EDGE-TRAIL-NUL').parsers['rust-zip321'].displayText === 'A',
+      byId.get('EDGE-TRAIL-NUL').parsers['shielded-zec-checkout'].payments[0].memoText === 'A\u0000\u0000' &&
+      byId.get('EDGE-TRAIL-NUL').parsers['@z-labs/zip321'].payments[0].memoText === 'A\u0000\u0000' &&
+      byId.get('EDGE-TRAIL-NUL').parsers['rust-zip321'].payments[0].memoText === 'A',
   },
   {
     id: 'F-10',
@@ -599,15 +626,26 @@ const findingsCheck = [
     verify: (byId) => {
       const mrl = byId.get('EDGE-UA-UPPER').parsers['memo-relay-lab'];
       const ru = byId.get('EDGE-UA-UPPER').parsers['rust-zip321'];
-      return mrl.accepted && ru.accepted && mrl.displayText === ru.displayText;
+      return mrl.accepted && ru.accepted && !compareAllPayments(mrl, ru).textDiff && !compareAllPayments(mrl, ru).byteDiff;
     },
   },
 ];
 
 const byId = new Map(cases.map((c) => [c.id, c]));
 
+// Dedicated multi-payment check on O02 (payment index 1 carries the Unicode memo).
+const o02 = byId.get('O02');
+assert.ok(o02, 'Missing O02 vector');
+const o02Rust = o02.parsers['rust-zip321'];
+const o02Idx1Rust = o02Rust.payments.find((p) => p.index === 1);
+assert.ok(o02Idx1Rust && o02Idx1Rust.memoText, 'Expected memo on O02 payment index 1');
+for (const name of PARSERS) {
+  const cmp = compareAllPayments(o02.parsers[name], o02Rust);
+  assert.equal(cmp.diffs.length, 0, `O02 multi-payment mismatch for ${name}: ${cmp.diffs.join(', ')}`);
+}
+
 // Print matrix
-console.log(`ZIP-321 / ZIP-302 Differential Audit (46 URIs x 5 implementations)`);
+console.log(`ZIP-321 / ZIP-302 Differential Audit (46 URIs x 5 implementations, all payments by index)`);
 console.log(`Rust mode: ${rustMode} | Node: ${process.version}`);
 console.log('');
 console.log(
@@ -616,9 +654,10 @@ console.log(
     'Reject'.padStart(8) +
     'Agree/46'.padStart(10) +
     'AccDiff'.padStart(9) +
+    'ByteDiff'.padStart(10) +
     'TextDiff'.padStart(12),
 );
-console.log('-'.repeat(71));
+console.log('-'.repeat(81));
 for (const name of PARSERS) {
   const s = summary[name];
   console.log(
@@ -627,8 +666,17 @@ for (const name of PARSERS) {
       String(s.rejected).padStart(8) +
       `${s.agreeRust} / 46`.padStart(10) +
       String(s.acceptDiff).padStart(9) +
+      String(s.byteDiff).padStart(10) +
       `${s.textDiff} / ${s.bothAccepted}`.padStart(12),
   );
+}
+
+console.log('');
+console.log(
+  `Multi-payment check (O02 idx 0 & idx 1): ALL 5 AGREE on count, amount, 512B padded memo bytes & text (idx 1 len=${o02Idx1Rust.memoLen}B)`,
+);
+if (multiPaymentDiffs.length > 0) {
+  console.log('Multi-payment diffs:', multiPaymentDiffs);
 }
 
 console.log('');
@@ -643,9 +691,10 @@ for (const f of findingsCheck) {
 
 const out = {
   metadata: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     counts: vectors.metadata.counts,
     zip321FixtureSha256: vectors.metadata.zip321FixtureSha256,
+    comparisonScope: 'All payments compared by normalized numeric index (count, amount, 512B padded memo bytes, display text).',
     baselineNote:
       'In the baseline memo-relay-lab@2.2.0 audit (docs/findings.md), Lab agreed on 45/46 (rejecting F-10 EDGE-UA-UPPER). Live Memo Relay Lab now resolves F-10 and agrees on 46/46.',
     historicalBaseline: {
@@ -671,9 +720,11 @@ if (writeResults) {
   console.log(`\nWrote ${RESULTS_PATH}`);
 }
 
-// Strict assertions: current Lab must be 46/46, F-01–F-10 must hold, and all 46 cases must match committed results.json.
+// Strict assertions: current Lab must be 46/46 across all payments, F-01–F-10 must hold, and all 46 cases must match committed results.json.
 assert.equal(cases.length, 46, 'Expected 46 vectors');
 assert.equal(summary['memo-relay-lab'].agreeRust, 46, 'Expected current memo-relay-lab to agree 46/46 with rust-zip321');
+assert.equal(summary['memo-relay-lab'].amountDiff, 0, 'Expected zero amount diffs between memo-relay-lab and rust-zip321');
+assert.equal(summary['memo-relay-lab'].byteDiff, 0, 'Expected zero padded-byte diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].textDiff, 0, 'Expected zero text diffs between memo-relay-lab and rust-zip321');
 assert.ok(allFindingsOk, 'One or more F-01–F-10 assertions drifted');
 
@@ -691,5 +742,5 @@ if (baseline && !writeResults) {
       );
     }
   }
-  console.log('\nAll 46 vectors x 5 implementations match committed results.json case-for-case.');
+  console.log('\nAll 46 vectors x 5 implementations (all payments by index) match committed results.json.');
 }

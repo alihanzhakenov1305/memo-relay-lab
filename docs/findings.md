@@ -101,11 +101,12 @@ All five preserve the four bytes of `memo=77u_QQ` (`efbbbf41`). **This is a text
 A self-contained harness is checked in under [`audit/zip321-diff/`](../audit/zip321-diff/) (root `package.json` runtime dependencies are untouched), with the full 46-URI × 5-implementation output committed in [`audit/zip321-diff/results.json`](../audit/zip321-diff/results.json):
 
 ```sh
+npm ci
 npm --prefix audit/zip321-diff ci
 npm run audit:zip321
 ```
 
-Without a Rust toolchain, run `node audit/zip321-diff/run.mjs --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline) and that `F-01`–`F-09` match `results.json` case-for-case.
+Without a Rust toolchain, run `npm run audit:zip321 -- --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
 
 - **Vectors:** [`audit/zip321-diff/vectors.json`](../audit/zip321-diff/vectors.json) (13 official, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups = 46 URIs).
 - **Isolated JS pins:** [`audit/zip321-diff/package.json`](../audit/zip321-diff/package.json) + `package-lock.json` (`zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1`), plus vendored dependency-free `shielded-zec-checkout@887c6fb` under [`audit/zip321-diff/vendor/shielded-zec-checkout/`](../audit/zip321-diff/vendor/shielded-zec-checkout/).

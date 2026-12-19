@@ -13,7 +13,10 @@ Self-contained harness reproducing the 46-URI × 5-implementation comparison doc
 
 ## Reproduce
 
+From the repository root:
+
 ```sh
+npm ci
 npm --prefix audit/zip321-diff ci
 npm run audit:zip321
 ```
@@ -21,5 +24,7 @@ npm run audit:zip321
 Without a Rust toolchain (uses the committed `rust-zip321` column from `results.json`):
 
 ```sh
-node audit/zip321-diff/run.mjs --js-only
+npm run audit:zip321 -- --js-only
 ```
+
+Note: `npm run audit:zip321` is standalone and is **not** part of `npm run verify` or CI.

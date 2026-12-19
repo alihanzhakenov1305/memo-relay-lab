@@ -29,7 +29,7 @@
      | Mined height | `4763294` (`>=` min target `4763291`, `>=` NU8 activation `4726000`) |
      | Raw 512-byte `memo_bytes` SHA-256 | `1acf004202a80953c230144db04910e4bcc19f3cbb06c86c080b839eb3e7b5e3` (`MATCH`; trailing bytes `133..511` all `0x00`) |
      | Trimmed 133-byte UTF-8 SHA-256 | `426540e3c712156b9d2b01091ce4fe42cf027257299a45f0b48dceb56a64fa6c` (`MATCH`); `memos.memo_text` verbatim match |
-     | Structural binding | Unique 1-row join via reversed 32-byte `txid` BLOB → `transactions` (`UNIQUE(account, txid)`) → `notes` (`pool=3`, `scope=0`, `value=100000`) → `memos` (`pool=3`, `vout=1`, `UNIQUE(tx, pool, vout)`) |
+     | Structural binding | Unique 1-row join via reversed 32-byte `txid` BLOB + `account` → `transactions` (`UNIQUE(account, txid)`, `asset_id IS NULL`) → `notes` (`tx`, `account`, `pool=3`, `scope=0`, `id_asset IS NULL`, `value=100000`) → `memos` (`tx`, `account`, `pool`, `note=id_note`, `output IS NULL`, `vout=1`, `UNIQUE(tx, pool, vout)`) |
      | Pool observations | Sender pool: `Ironwood`; ZKool UI badge: `I 0,001`; `sync_heights` tracks pools `0..3`; row stores `notes.pool=3` / `memos.pool=3` (contrast with `zcash_client_sqlite`, where `output_pool=3` is Orchard and `4` is Ironwood) |
      | Observed fee discrepancy | ZKool `transactions.fee=2000` vs sender-reported `20000` zatoshi (noted neutrally without speculating on cause) |
      | UI rendering note | Kazakh Cyrillic and emoji sequences rendered cleanly on Windows ZKool `Memos` tab; the regional-indicator flag displayed as `kz` (Windows font fallback rather than memo byte loss) |
