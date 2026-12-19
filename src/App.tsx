@@ -203,6 +203,10 @@ export function App() {
         { height, confirmations },
       );
     } catch (error) {
+      // Drop the displayed report without losing this request's recheck history.
+      setObs(EMPTY_STATE);
+      setRevision((v) => v + 1);
+      setImportState('rejected');
       setObsError(summary(error));
     }
   }

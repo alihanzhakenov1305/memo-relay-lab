@@ -351,10 +351,19 @@ for (const width of [1440, 320]) {
     expect(manualReport).not.toMatch(/4737123|blockHeight|confirmations/);
     expect(JSON.parse(manualReport).verdict.inclusion).toBe('UNKNOWN');
     await fits(page);
+    await page.getByLabel('Observed amount (TAZ)').fill('1.000000001');
+    await button(page, 'Apply observation').click();
+    await expect(page.getByRole('alert')).toContainText('INVALID_AMOUNT');
+    await expect(page.getByTestId('verdict')).toHaveText('PENDING');
+    await expect(page.locator('.empty-observation')).toBeVisible();
+    for (const name of ['Download Redacted Report', 'Copy GitHub Issue', 'Record Run to Matrix'])
+      await expect(button(page, name)).toBeDisabled();
+    await page.getByLabel('Observed amount (TAZ)').fill('0.001');
     await page.getByLabel('Observed memo').fill('');
     await page.getByLabel('Wallet explicitly shows an empty memo').check();
     await button(page, 'Apply observation').click();
     await expect(page.getByTestId('memo-diff')).toContainText('empty');
+    await expect(button(page, 'Download Redacted Report')).toBeEnabled();
     await drop(page, { ...observation, source: 'CSV_HINT', memo: display('MRL-FAKE') });
     await expect(page.getByTestId('verdict')).toHaveText('NEEDS_RECHECK');
     await expect(page.locator('.status-card')).toContainText('PAYLOAD_MATCH · UNBOUND');

@@ -220,7 +220,7 @@ npm run verify                    # everything below, in the same order as CI
 | --- | --- | --- |
 | `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
 | `npm run build` | Typecheck plus production build | Passed |
-| `npm test` | 366 Vitest unit tests: ZIP-321 vectors, address checks (including F-10 UA case handling), ZIP-302 (including `0xF5` legacy/private-use), the privacy guard, reconciliation and diagnostics, exports and promotion | 366 passed, 0 skipped |
+| `npm test` | 374 Vitest unit tests: ZIP-321 vectors, address checks (including F-10 UA case handling), ZIP-302 (including `0xF5` legacy/private-use), the privacy guard, reconciliation and diagnostics, exports and promotion | 374 passed, 0 skipped |
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
 | `npm run test:zkool-sql` | Standalone read-only SQL verification for ZKool `6.40.1+416` against a 100% synthetic SQLite fixture (`node:sqlite`) | Passed |
 | `npm run audit:zip321` | Standalone differential audit across 46 URIs × 5 implementations (`audit/zip321-diff/`); **not** part of `npm run verify` or CI. Verifies `F-01`–`F-10` and `46 / 46` agreement for current Lab (`npm ci && npm --prefix audit/zip321-diff ci && npm run audit:zip321`; add `-- --js-only` without Rust) | Passed |

@@ -10,7 +10,7 @@
       "totalUris": 46
     },
     "zip321FixtureSha256": "ab554846a9aab6302de58bd986fcfd921a81d97d319d10a3e6cf9a21f58619ae",
-    "comparisonScope": "All payments compared by normalized numeric index (count, amount, 512B padded memo bytes, display text).",
+    "comparisonScope": "All payments compared by normalized numeric index (count, recipient, amount, 512B padded memo bytes, display text).",
     "baselineNote": "In the baseline memo-relay-lab@2.2.0 audit (docs/findings.md), Lab agreed on 45/46 (rejecting F-10 EDGE-UA-UPPER). Live Memo Relay Lab now resolves F-10 and agrees on 46/46.",
     "historicalBaseline": {
       "memo-relay-lab@2.2.0": {
@@ -49,6 +49,7 @@
         "agreeRust": 46,
         "acceptDiff": 0,
         "bothAccepted": 23,
+        "addrDiff": 0,
         "amountDiff": 0,
         "byteDiff": 0,
         "textDiff": 0
@@ -59,6 +60,7 @@
         "agreeRust": 46,
         "acceptDiff": 0,
         "bothAccepted": 23,
+        "addrDiff": 0,
         "amountDiff": 0,
         "byteDiff": 0,
         "textDiff": 0
@@ -69,6 +71,7 @@
         "agreeRust": 46,
         "acceptDiff": 0,
         "bothAccepted": 23,
+        "addrDiff": 0,
         "amountDiff": 0,
         "byteDiff": 0,
         "textDiff": 0
@@ -79,6 +82,7 @@
         "agreeRust": 45,
         "acceptDiff": 1,
         "bothAccepted": 22,
+        "addrDiff": 0,
         "amountDiff": 0,
         "byteDiff": 0,
         "textDiff": 2
@@ -89,6 +93,7 @@
         "agreeRust": 29,
         "acceptDiff": 17,
         "bothAccepted": 23,
+        "addrDiff": 0,
         "amountDiff": 0,
         "byteDiff": 0,
         "textDiff": 3

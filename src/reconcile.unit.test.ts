@@ -311,6 +311,46 @@ describe('reconciliation', () => {
       codes: ['OBSERVATION_CHANGED', 'MEMO_MISMATCH'],
     })
   })
+  it.each([0, 1])('requires a newer node check after a drop from 2 to %i confirmations', (confirmations) => {
+    const history = new Map()
+    const checked_at_utc = '2026-12-14T00:01:00Z'
+    const reduced = confirmations === 0
+      ? { block_height: null, block_hash: null }
+      : { tip_height: chain.block_height, tip_hash: chain.block_hash }
+    const regression = { ...observation, chain: { ...chain, ...reduced, confirmations, checked_at_utc } }
+    const recheck = { status: 'NEEDS_RECHECK', inclusion: 'REGRESSED', binding: 'BOUND' }
+    expect(reconcile(request, observation, history).status).toBe('MATCH')
+    expect(reconcile(request, regression, history)).toMatchObject(recheck)
+    expect(reconcile(request, observation, history)).toMatchObject(recheck)
+    const tied = { ...observation, chain: { ...chain, checked_at_utc } }
+    expect(reconcile(request, tied, history)).toMatchObject(recheck)
+    const fresh = { ...observation, chain: { ...chain, checked_at_utc: '2026-12-14T00:01:01Z' } }
+    expect(reconcile(request, fresh, history)).toMatchObject({ status: 'MATCH', inclusion: 'CONFIRMED' })
+  })
+  it('keeps the confirmed block and latest regression time across pending and missing rows', () => {
+    const history = new Map()
+    reconcile(request, observation, history)
+    const pending = { ...chain, block_height: null, block_hash: null, confirmations: 0 }
+    for (const checked_at_utc of ['2026-12-14T00:02:00Z', '2026-12-14T00:01:00Z'])
+      reconcile(request, { ...observation, chain: { ...pending, checked_at_utc } }, history)
+    reconcile(request, { ...observation, output: null, chain: null, matchCount: 0 }, history)
+    const stale = { ...observation, chain: { ...chain, checked_at_utc: '2026-12-14T00:01:30Z' } }
+    expect(reconcile(request, stale, history).inclusion).toBe('REGRESSED')
+    const moved = { ...chain, block_hash: 'ef'.repeat(32), checked_at_utc: '2026-12-14T00:03:00Z' }
+    expect(reconcile(request, { ...observation, chain: moved }, history).codes).toEqual(['BLOCK_CHANGED'])
+  })
+  it('flags a changed recipient account for the same bound output', () => {
+    const other = { ...observation, output: { ...output, recipient_account_ref: 'other-B' } }
+    expect(reconcile(request, other, observation)).toMatchObject({
+      status: 'NEEDS_RECHECK', inclusion: 'REGRESSED', codes: ['OBSERVATION_CHANGED'],
+    })
+  })
+  it('never reports MATCH for a regressed simulation', () => {
+    const simulated = { ...observation, source: 'SIMULATED', reason: 'BLOCK_CHANGED' } as const
+    expect(reconcile(request, simulated)).toMatchObject({
+      status: 'NEEDS_RECHECK', binding: 'UNBOUND', inclusion: 'REGRESSED', payload: 'PAYLOAD_MATCH',
+    })
+  })
   it('detects a same-height reorg across interleaved outputs and pools', () => {
     const history = new Map()
     reconcile(request, observation, history)
@@ -471,6 +511,15 @@ describe('redacted exports', () => {
         expect(body).not.toContain(value)
       expect(body).not.toMatch(/"salt"|block_?height|tip_?height|confirmations/i)
     }
+  })
+  it('withholds compact account UUIDs in both wallet build labels', async () => {
+    const recipient_account_ref = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const compact = recipient_account_ref.replaceAll('-', '').toUpperCase()
+    const input = { ...observation, output: { ...output, recipient_account_ref }, walletBuild: compact }
+    const sender = { ...request, walletBuild: 'Zingo@' + compact }
+    const report = await buildRedactedReport(sender, input, reconcile(sender, input))
+    expect(report.senderWalletBuild).toBeNull()
+    expect(report.observation?.walletBuild).toBeNull()
   })
   it('uses fresh hashes and drops private data smuggled into free-form fields', async () => {
     const input = parseObservation({

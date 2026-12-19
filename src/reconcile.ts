@@ -235,9 +235,22 @@ function outputKey(data: Observation) {
   return [data.network, data.txid, data.output.pool, data.output.output_index].join(':');
 }
 
-type Entry = { data: Observation; verdict: Verdict; withdrawn?: Observation };
+type Withdrawal = { confirmed: Observation; regressedAt: number };
+type Entry = { data: Observation; verdict: Verdict; withdrawn?: Withdrawal };
 /** Keep history within a single request session. Unbound hints never replace bound outputs. */
 export type ReconciliationHistory = Map<string, Entry>;
+
+// Keep the original block for reorg checks. Replaying an older update must never
+// move the recovery boundary backwards, even if a subsequent query has no row.
+function withdraw(prior: Entry, data: Observation): Withdrawal | undefined {
+  const confirmed = prior.withdrawn?.confirmed ?? prior.data;
+  if (!confirmed.chain || (!prior.withdrawn && prior.verdict.inclusion !== 'CONFIRMED')) return;
+  const previousTime = prior.withdrawn?.regressedAt ?? Date.parse(confirmed.chain.checked_at_utc);
+  return {
+    confirmed,
+    regressedAt: data.chain ? Math.max(previousTime, Date.parse(data.chain.checked_at_utc)) : previousTime,
+  };
+}
 
 // A zero-row wallet query has a txid but no output index. Invalidate existing slots
 // within this request only. Keep the last confirmed snapshot as a freshness boundary.
@@ -251,8 +264,9 @@ function missingOutput(
   const entries: Iterable<Entry> =
     previous instanceof Map ? previous.values() : [{ data: previous, verdict: comparePayload(null, previous) }];
   for (const entry of entries) {
-    const old = entry.withdrawn ?? entry.data;
-    if (!entry.withdrawn && entry.verdict.inclusion !== 'CONFIRMED') continue;
+    const withdrawn = withdraw(entry, data);
+    if (!withdrawn) continue;
+    const old = withdrawn.confirmed;
     if (!old.output || old.network !== data.network || old.txid !== data.txid) continue;
     if (
       data.output &&
@@ -264,7 +278,7 @@ function missingOutput(
     v.status = 'NEEDS_RECHECK';
     v.inclusion = 'REGRESSED';
     v.codes = ['CONFIRMATION_REGRESSED', 'NO_MATCHING_OUTPUT'];
-    entry.withdrawn = old;
+    entry.withdrawn = withdrawn;
     entry.data = data;
     entry.verdict = v;
   }
@@ -283,7 +297,7 @@ function compareHistory(data: Observation, v: Verdict, prior: Entry) {
   }
   // A missing row has no block to compare. Keep checking against the withdrawn
   // block until another observation supplies a block for this output.
-  const old = prior.data.chain?.block_hash ? prior.data : prior.withdrawn ?? prior.data;
+  const old = prior.data.chain?.block_hash ? prior.data : prior.withdrawn?.confirmed ?? prior.data;
   if (!outputKey(data) || outputKey(data) !== outputKey(old)) return;
   const a = old.chain,
     b = data.chain;
@@ -292,6 +306,8 @@ function compareHistory(data: Observation, v: Verdict, prior: Entry) {
   if (v.inclusion === 'REGRESSED') return;
   if (changed) {
     v.codes.unshift('BLOCK_CHANGED');
+  } else if (old.output?.recipient_account_ref !== data.output?.recipient_account_ref) {
+    v.codes.unshift('OBSERVATION_CHANGED');
   } else if (
     (prior.verdict.inclusion === 'CONFIRMED' &&
       (v.inclusion !== 'CONFIRMED' || (a && b && b.confirmations < a.confirmations))) ||
@@ -371,6 +387,7 @@ export function comparePayload(
   if (v.inclusion === 'PENDING') v.status = 'PENDING';
   else if (
     v.payload === 'NOT_COMPARED' ||
+    v.inclusion === 'REGRESSED' ||
     data.status === 'NEEDS_RECHECK' ||
     (data.source !== 'SIMULATED' && (v.binding !== 'BOUND' || v.inclusion !== 'CONFIRMED'))
   )
@@ -380,20 +397,22 @@ export function comparePayload(
   const slot = key ?? 'unbound';
   if (previous instanceof Map) {
     const prior = previous.get(slot);
-    const withdrawn = prior?.withdrawn;
+    let withdrawn = prior?.withdrawn;
+    if (prior) compareHistory(data, v, prior);
     if (
-      withdrawn?.chain &&
+      withdrawn &&
       v.inclusion === 'CONFIRMED' &&
       data.chain &&
-      Date.parse(data.chain.checked_at_utc) <= Date.parse(withdrawn.chain.checked_at_utc)
+      Date.parse(data.chain.checked_at_utc) <= withdrawn.regressedAt
     ) {
       v.status = 'NEEDS_RECHECK';
       v.inclusion = 'REGRESSED';
       v.codes.unshift('CONFIRMATION_REGRESSED');
       return v;
     }
-    if (prior) compareHistory(data, v, prior);
-    previous.set(slot, { data, verdict: v, withdrawn: v.inclusion === 'CONFIRMED' ? undefined : withdrawn });
+    if (key && prior && v.inclusion === 'REGRESSED') withdrawn = withdraw(prior, data);
+    if (v.inclusion === 'CONFIRMED') withdrawn = undefined;
+    previous.set(slot, { data, verdict: v, withdrawn });
   } else if (previous) {
     const prior = parseObservation(previous);
     compareHistory(data, v, { data: prior, verdict: comparePayload(request, prior) });
@@ -407,6 +426,7 @@ const knownName =
 const version =
   '(?:v?\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}(?:[-+][0-9A-Za-z]{1,12})?(?:[.-][0-9A-Za-z]{1,12})?|[a-f0-9]{7,40}|SIMULATED)';
 const validBuild = new RegExp('^(?:' + knownName + '(?:[@ /]|[ ]+build[ ]+))?' + version + '$', 'i');
+const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 
 /**
  * Reconstructions only: no spreads from imported data. Free-form build labels are
@@ -417,8 +437,13 @@ export function walletVersion(label: string | undefined, sensitive: string[]): s
   if (!label) return null;
   const safe = label.trim();
   if (!validBuild.test(safe)) return null;
-  if (sensitive.some((value) => value.length >= 3 && safe.toLowerCase().includes(value.toLowerCase())))
-    return null;
+  const lower = safe.toLowerCase();
+  for (const value of sensitive) {
+    if (value.length < 3) continue;
+    const identifier = value.toLowerCase();
+    if (lower.includes(identifier) || (uuid.test(identifier) && lower.includes(identifier.replaceAll('-', ''))))
+      return null;
+  }
   return safe;
 }
 

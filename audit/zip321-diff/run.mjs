@@ -103,6 +103,20 @@ const vectors = JSON.parse(readFileSync(VECTORS_PATH, 'utf8'));
 const baseline = existsSync(RESULTS_PATH) ? JSON.parse(readFileSync(RESULTS_PATH, 'utf8')) : null;
 const mrlPkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
 
+// An ID alone cannot tie a cached Rust result to the input being tested.
+const baseById = new Map(baseline?.cases.map((c) => [c.id, c]));
+if (baseline) {
+  assert.equal(baseline.cases.length, vectors.cases.length, 'Case count drifted vs committed results.json');
+  assert.equal(new Set(vectors.cases.map((c) => c.id)).size, vectors.cases.length, 'Duplicate vector ID');
+  for (const c of vectors.cases) {
+    const b = baseById.get(c.id);
+    assert.ok(b, `New case ${c.id} missing from committed results.json`);
+    assert.equal(b.uri, c.uri, `Baseline URI drift for ${c.id}`);
+    assert.equal(b.expectedAccepted, c.expectedAccepted, `Baseline expectation drift for ${c.id}`);
+    assert.equal(b.parsers['rust-zip321'].accepted, c.expectedAccepted, `Baseline Rust acceptance for ${c.id}`);
+  }
+}
+
 // Helpers
 const toHex = (bytes) => Buffer.from(bytes).toString('hex');
 const toCodePoints = (str) =>
@@ -439,6 +453,9 @@ const PARSERS = [
 const cases = vectors.cases.map((c) => {
   const rustResult = rustById.get(c.id);
   assert.ok(rustResult, `Missing rust-zip321 result for ${c.id}`);
+  assert.equal(rustResult.accepted, c.expectedAccepted, `Unexpected Rust acceptance for ${c.id}`);
+  const labResult = runMrl(c.uri);
+  assert.equal(labResult.accepted, c.expectedAccepted, `Unexpected Lab acceptance for ${c.id}`);
   return {
     id: c.id,
     group: c.group,
@@ -450,26 +467,39 @@ const cases = vectors.cases.map((c) => {
     parsers: {
       'rust-zip321': rustResult,
       'zcash-zip321': runZcashZip321(c.uri),
-      'memo-relay-lab': runMrl(c.uri),
+      'memo-relay-lab': labResult,
       'shielded-zec-checkout': runShieldedZecCheckout(c.uri),
       '@z-labs/zip321': runZlabsZip321(c.uri),
     },
   };
 });
 
-/** Compare EVERY payment by normalized numeric index (count, recipient lowercased for UA, amount, 512B padded memo bytes, and display text). */
+// Use the Lab's checksum and address-type checks before folding uppercase Bech32(m).
+// Invalid, mixed-case and Base58 recipients retain their exact spelling.
+function comparableRecipient(address) {
+  if (typeof address !== 'string' || !/^(?:U(?:TEST)?|ZS|ZTESTSAPLING)1[0-9A-Z]+$/.test(address))
+    return address;
+  try {
+    return validZipAddress(address).normalized;
+  } catch {
+    return address;
+  }
+}
+
+/** Compare every payment by normalized numeric index. */
 function compareAllPayments(actual, expected) {
   const aList = actual.payments ?? [];
   const eList = expected.payments ?? [];
   const diffs = [];
   if (aList.length !== eList.length) {
     diffs.push(`count:${aList.length}!=${eList.length}`);
-    return { textDiff: true, byteDiff: true, amountDiff: true, diffs };
+    return { textDiff: true, byteDiff: true, amountDiff: true, addrDiff: true, diffs };
   }
   const byIdx = new Map(aList.map((p) => [p.index, p]));
   let textDiff = false;
   let byteDiff = false;
   let amountDiff = false;
+  let addrDiff = false;
   for (const ep of eList) {
     const ap = byIdx.get(ep.index);
     if (!ap) {
@@ -477,7 +507,12 @@ function compareAllPayments(actual, expected) {
       textDiff = true;
       byteDiff = true;
       amountDiff = true;
+      addrDiff = true;
       continue;
+    }
+    if (comparableRecipient(ap.recipient) !== comparableRecipient(ep.recipient)) {
+      addrDiff = true;
+      diffs.push(`idx${ep.index}:recipient`);
     }
     if (ap.amount !== ep.amount) {
       amountDiff = true;
@@ -492,7 +527,7 @@ function compareAllPayments(actual, expected) {
       diffs.push(`idx${ep.index}:memoText`);
     }
   }
-  return { textDiff, byteDiff, amountDiff, diffs };
+  return { textDiff, byteDiff, amountDiff, addrDiff, diffs };
 }
 
 // Summary computation across ALL payments by index.
@@ -504,6 +539,7 @@ for (const name of PARSERS) {
   let agreeRust = 0;
   let acceptDiff = 0;
   let bothAccepted = 0;
+  let addrDiff = 0;
   let textDiff = 0;
   let byteDiff = 0;
   let amountDiff = 0;
@@ -517,6 +553,7 @@ for (const name of PARSERS) {
     if (r.accepted && ru.accepted) {
       bothAccepted++;
       const cmp = compareAllPayments(r, ru);
+      if (cmp.addrDiff) addrDiff++;
       if (cmp.textDiff) textDiff++;
       if (cmp.byteDiff) byteDiff++;
       if (cmp.amountDiff) amountDiff++;
@@ -525,7 +562,7 @@ for (const name of PARSERS) {
       }
     }
   }
-  summary[name] = { accepted, rejected, agreeRust, acceptDiff, bothAccepted, amountDiff, byteDiff, textDiff };
+  summary[name] = { accepted, rejected, agreeRust, acceptDiff, bothAccepted, addrDiff, amountDiff, byteDiff, textDiff };
 }
 
 // Findings verification (F-01 through F-10)
@@ -626,7 +663,7 @@ const findingsCheck = [
     verify: (byId) => {
       const mrl = byId.get('EDGE-UA-UPPER').parsers['memo-relay-lab'];
       const ru = byId.get('EDGE-UA-UPPER').parsers['rust-zip321'];
-      return mrl.accepted && ru.accepted && !compareAllPayments(mrl, ru).textDiff && !compareAllPayments(mrl, ru).byteDiff;
+      return mrl.accepted && ru.accepted && compareAllPayments(mrl, ru).diffs.length === 0;
     },
   },
 ];
@@ -654,10 +691,11 @@ console.log(
     'Reject'.padStart(8) +
     'Agree/46'.padStart(10) +
     'AccDiff'.padStart(9) +
+    'AddrDiff'.padStart(10) +
     'ByteDiff'.padStart(10) +
     'TextDiff'.padStart(12),
 );
-console.log('-'.repeat(81));
+console.log('-'.repeat(91));
 for (const name of PARSERS) {
   const s = summary[name];
   console.log(
@@ -666,6 +704,7 @@ for (const name of PARSERS) {
       String(s.rejected).padStart(8) +
       `${s.agreeRust} / 46`.padStart(10) +
       String(s.acceptDiff).padStart(9) +
+      String(s.addrDiff).padStart(10) +
       String(s.byteDiff).padStart(10) +
       `${s.textDiff} / ${s.bothAccepted}`.padStart(12),
   );
@@ -673,7 +712,7 @@ for (const name of PARSERS) {
 
 console.log('');
 console.log(
-  `Multi-payment check (O02 idx 0 & idx 1): ALL 5 AGREE on count, amount, 512B padded memo bytes & text (idx 1 len=${o02Idx1Rust.memoLen}B)`,
+  `Multi-payment check (O02 idx 0 & idx 1): ALL 5 AGREE on count, recipient, amount, 512B padded memo bytes & text (idx 1 len=${o02Idx1Rust.memoLen}B)`,
 );
 if (multiPaymentDiffs.length > 0) {
   console.log('Multi-payment diffs:', multiPaymentDiffs);
@@ -694,7 +733,7 @@ const out = {
     schemaVersion: 2,
     counts: vectors.metadata.counts,
     zip321FixtureSha256: vectors.metadata.zip321FixtureSha256,
-    comparisonScope: 'All payments compared by normalized numeric index (count, amount, 512B padded memo bytes, display text).',
+    comparisonScope: 'All payments compared by normalized numeric index (count, recipient, amount, 512B padded memo bytes, display text).',
     baselineNote:
       'In the baseline memo-relay-lab@2.2.0 audit (docs/findings.md), Lab agreed on 45/46 (rejecting F-10 EDGE-UA-UPPER). Live Memo Relay Lab now resolves F-10 and agrees on 46/46.',
     historicalBaseline: {
@@ -715,25 +754,21 @@ const out = {
   cases,
 };
 
-if (writeResults) {
-  writeFileSync(RESULTS_PATH, JSON.stringify(out, null, 2) + '\n', 'utf8');
-  console.log(`\nWrote ${RESULTS_PATH}`);
-}
-
 // Strict assertions: current Lab must be 46/46 across all payments, F-01–F-10 must hold, and all 46 cases must match committed results.json.
 assert.equal(cases.length, 46, 'Expected 46 vectors');
 assert.equal(summary['memo-relay-lab'].agreeRust, 46, 'Expected current memo-relay-lab to agree 46/46 with rust-zip321');
+assert.equal(summary['memo-relay-lab'].addrDiff, 0, 'Expected zero recipient diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].amountDiff, 0, 'Expected zero amount diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].byteDiff, 0, 'Expected zero padded-byte diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].textDiff, 0, 'Expected zero text diffs between memo-relay-lab and rust-zip321');
 assert.ok(allFindingsOk, 'One or more F-01–F-10 assertions drifted');
 
-if (baseline && !writeResults) {
-  assert.equal(baseline.cases.length, cases.length, 'Case count drifted vs committed results.json');
-  const baseById = new Map(baseline.cases.map((c) => [c.id, c]));
+if (writeResults) {
+  writeFileSync(RESULTS_PATH, JSON.stringify(out, null, 2) + '\n', 'utf8');
+  console.log(`\nWrote ${RESULTS_PATH}`);
+} else if (baseline) {
   for (const c of cases) {
     const b = baseById.get(c.id);
-    assert.ok(b, `New case ${c.id} missing from committed results.json`);
     for (const name of PARSERS) {
       assert.deepEqual(
         c.parsers[name],

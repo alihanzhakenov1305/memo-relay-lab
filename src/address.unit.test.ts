@@ -46,6 +46,19 @@ describe('address validation and F-10 UA case handling', () => {
     expect(() => requireOrchardTestnet(mixed)).toThrow('INVALID_ADDRESS');
   });
 
+  it('normalizes an all-uppercase Sapling address without admitting it to the Orchard workbench', () => {
+    const upper = addresses.S.toUpperCase();
+    expect(validZipAddress(upper)).toEqual({ normalized: addresses.S, isTransparent: false });
+    expect(receiverSummary(upper).type).toBe('sapling');
+    expect(() => requireOrchardTestnet(upper)).toThrow('NOT_ORCHARD_TESTNET');
+  });
+
+  it('rejects mixed-case Sapling and a bad all-uppercase Sapling checksum', () => {
+    const upper = addresses.S.toUpperCase();
+    expect(() => validZipAddress('Z' + addresses.S.slice(1))).toThrow('INVALID_ADDRESS');
+    expect(() => validZipAddress(upper.slice(0, -1) + 'Q')).toThrow('INVALID_ADDRESS');
+  });
+
   it('still rejects all-uppercase UAs with invalid Bech32m checksums', () => {
     const badTestnet = ORCHARD_TEST_FIXTURE.slice(0, -1).toUpperCase() + 'X';
     expect(() => validZipAddress(badTestnet)).toThrow('INVALID_ADDRESS');
