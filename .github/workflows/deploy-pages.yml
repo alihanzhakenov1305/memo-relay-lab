@@ -49,6 +49,9 @@ jobs:
       - name: Watcher tests
         run: npm run test:watcher
 
+      - name: ZKool synthetic SQL verification
+        run: npm run test:zkool-sql
+
       - name: Build static bundle
         run: npm run build
 

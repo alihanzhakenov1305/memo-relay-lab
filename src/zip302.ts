@@ -3,7 +3,7 @@
  * A ZIP-321 `memo` carries up to 512 bytes; the wallet pads them with zero bytes, and the
  * first byte of the padded field decides how a receiving wallet must display it.
  */
-export type MemoKind = 'TEXT' | 'INVALID_TEXT' | 'EMPTY' | 'ARBITRARY' | 'RESERVED';
+export type MemoKind = 'TEXT' | 'INVALID_TEXT' | 'PRIVATE_USE' | 'EMPTY' | 'ARBITRARY' | 'RESERVED';
 
 export type MemoClass = {
   kind: MemoKind;
@@ -18,9 +18,10 @@ export type MemoClass = {
 export const MEMO_KIND_LABEL: Record<MemoKind, string> = {
   TEXT: 'Text (UTF-8)',
   INVALID_TEXT: 'Text marker, invalid UTF-8',
+  PRIVATE_USE: 'Legacy / private use (0xF5)',
   EMPTY: 'Empty memo (0xF6)',
   ARBITRARY: 'Arbitrary data (0xFF)',
-  RESERVED: 'Future format (reserved lead byte)',
+  RESERVED: 'Future format (0xF7–0xFE or non-zero 0xF6)',
 };
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -38,6 +39,7 @@ export function classifyMemo(bytes: Uint8Array): MemoClass {
       return { kind: 'INVALID_TEXT', length };
     }
   }
+  if (first === 0xf5) return { kind: 'PRIVATE_USE', length };
   if (first === 0xf6 && bytes.subarray(1).every((octet) => octet === 0)) return { kind: 'EMPTY', length };
   if (first === 0xff) return { kind: 'ARBITRARY', length };
   return { kind: 'RESERVED', length };

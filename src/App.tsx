@@ -336,6 +336,25 @@ export function App() {
               <button type="button" className="link-btn" onClick={() => setPage('Stress Pack')}>
                 Browse memos that break wallets <span aria-hidden="true">›</span>
               </button>
+              <div className="hero-ext-links">
+                <a
+                  className="link-btn"
+                  href="https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/nu8-ecosystem-matrix.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Cross-client evidence <span aria-hidden="true">↗</span>
+                </a>
+                <span aria-hidden="true">·</span>
+                <a
+                  className="link-btn"
+                  href="https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/findings.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Reproduce parser findings <span aria-hidden="true">↗</span>
+                </a>
+              </div>
             </div>
           </div>
           <nav className="scenario" aria-label="Quick scenarios">

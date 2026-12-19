@@ -191,7 +191,18 @@ export function Matrix({ rows, clear }: { rows: MatrixRow[]; clear: () => void }
             </table>
           </div>
         ) : (
-          <p>Use “Record Run to Matrix” in the verdict to add a comparison.</p>
+          <p>
+            Use “Record Run to Matrix” in the verdict to add a comparison, or review the{' '}
+            <a
+              className="link-btn"
+              href="https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/nu8-ecosystem-matrix.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              published cross-client results <span aria-hidden="true">↗</span>
+            </a>{' '}
+            (not auto-imported into this local session).
+          </p>
         )}
         <p className="field-note">SIMULATED rows are examples. Other sources are supplied by the observer.</p>
       </section>

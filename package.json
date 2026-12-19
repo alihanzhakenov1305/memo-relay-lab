@@ -13,9 +13,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watcher": "node --test scripts/local-watcher.test.mjs",
+    "test:zkool-sql": "node scripts/zkool-sql/verify.mjs",
     "test:e2e": "playwright test",
     "screenshots": "node scripts/update-screenshots.mjs",
-    "verify": "npm run build && npm test && npm run test:watcher && npm run test:e2e"
+    "verify": "npm run build && npm test && npm run test:watcher && npm run test:zkool-sql && npm run test:e2e"
   },
   "dependencies": {
     "@elemental-zcash/zaddr_wasm_parser": "0.2.0",

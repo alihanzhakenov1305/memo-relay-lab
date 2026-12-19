@@ -329,6 +329,19 @@ h1 {
   max-width: 470px;
   text-align: right;
 }
+.hero-ext-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--subtle);
+}
+.hero-ext-links .link-btn {
+  font-size: 13px;
+}
 .tagline {
   margin-bottom: 6px;
   font-size: 24px;
@@ -1315,6 +1328,9 @@ mark {
   margin-top: 16px;
   color: var(--muted);
 }
+.log > p .link-btn {
+  margin-inline: 0;
+}
 .scroll {
   margin: 20px 0;
   overflow: auto;
@@ -1512,6 +1528,9 @@ footer span:first-child {
   .hero-aside {
     align-items: flex-start;
     text-align: left;
+  }
+  .hero-ext-links {
+    justify-content: flex-start;
   }
   .tagline {
     font-size: 21px;

@@ -51,8 +51,9 @@ runbook. AI output is not evidence of a successful Testnet transfer.
   application code frozen. Simulated runs and unverified wallet handoffs are
   labeled separately. A follow-up Windows desktop `ZKool 6.40.1+416` receipt
   for the same 133-byte case (`MRL-ZK01`, `0.001 TAZ`, height `4763294`) was
-  verified read-only via an unencrypted SQLite copy (`LOCAL_WALLET_DB` ·
-  `NEEDS_RECHECK`: `BOUND · RAW_BYTES_MATCH`); see
+  verified via standalone read-only SQL (not `scripts/local-watcher.mjs`) against
+  an unencrypted SQLite copy (`LOCAL_WALLET_DB` · `NEEDS_RECHECK`:
+  `BOUND · RAW_BYTES_MATCH`); see
   [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md). The
   [ZIP-321 and ZIP-302 audit](docs/findings.md) compares five parsers across 46 URIs.
 
@@ -198,7 +199,9 @@ For `ZKool 6.40.1+416`, two separate facts are recorded without merging them int
 
 Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
 
-For the Windows desktop `ZKool 6.40.1+416` read-only SQLite evidence table (512-byte and 133-byte SHA-256 matches, structural binding, `headers`/`outputs` limits, pool-ID note, and `kz` flag font fallback), see [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md).
+For the Windows desktop `ZKool 6.40.1+416` read-only SQLite evidence table (512-byte and 133-byte SHA-256 matches, structural binding, `headers`/`outputs` limits, pool-ID note, and `kz` flag font fallback), see [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md). That receipt was verified via standalone read-only SQL — **not** `scripts/local-watcher.mjs` — because ZKool’s SQLite schema (`transactions`, `notes`, `memos`, `headers`, `outputs`) and pool numbering (`notes.pool=3`/`memos.pool=3` vs `zcash_client_sqlite`’s `output_pool=3` Orchard / `4` Ironwood) differ from `zcash_client_sqlite`. Run `npm run test:zkool-sql` to reproduce the query against a synthetic SQLite fixture.
+
+> **Public self-test metadata vs. default redacted exports:** The published Testnet self-test coordinates (`0.001 TAZ` / `100000` zatoshi, mined height `4763294`, `vout=1`, and SHA-256 memo hashes) are **intentionally public self-test control metadata** for reproducibility. They are **not** produced by the app’s default redacted export mode, which strips correlatable coordinates (addresses, URI/QR, full txid, amounts, raw memo contents, block/tip heights, and confirmation counts).
 
 The [parser matrix](docs/findings.md#2-cross-parser-compatibility-matrix) compares URI acceptance and decoded memo text.
 
@@ -217,8 +220,9 @@ npm run verify                    # everything below, in the same order as CI
 | --- | --- | --- |
 | `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
 | `npm run build` | Typecheck plus production build | Passed |
-| `npm test` | 354 Vitest unit tests: ZIP-321 vectors, address checks, ZIP-302, the privacy guard, reconciliation and diagnostics, exports and promotion | 354 passed, 0 skipped |
+| `npm test` | 366 Vitest unit tests: ZIP-321 vectors, address checks (including F-10 UA case handling), ZIP-302 (including `0xF5` legacy/private-use), the privacy guard, reconciliation and diagnostics, exports and promotion | 366 passed, 0 skipped |
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
+| `npm run test:zkool-sql` | Standalone read-only SQL verification for ZKool `6.40.1+416` against a 100% synthetic SQLite fixture (`node:sqlite`) | Passed |
 | `npx playwright install chromium` then `npm run test:e2e` | 34 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 34 passed, 0 skipped |
 
 [GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for pushes to `main` and `judge-ready`, pull requests, and manual `workflow_dispatch` runs, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
@@ -227,7 +231,12 @@ The watcher tests use synthetic CSV, mock executables and portable JSON rows. Th
 
 ## 7. Project Limitations
 
-- **Live NU8 verification lacks independent validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed real Testnet NU8 Ironwood transfers: `zcash-devtool@8e760fe8` (`LOCAL_WALLET_DB`, `SERVER_REPORTED`) and `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` (standalone `MANUAL_WALLET` blind UI copy-back: `PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`, with a separate sender-side `lightwalletd` sync reporting the transaction mined post-NU8). Both remain `NEEDS_RECHECK` because neither includes an independent validating-node RPC inclusion proof; the shipped default presets and screenshots remain simulated.
+- **Live NU8 verification lacks independent validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records **three** completed real Testnet NU8 Ironwood runs:
+  1. `zcash-devtool@8e760fe8` (pre-event, `LOCAL_WALLET_DB`, `SERVER_REPORTED`),
+  2. `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` on macOS (standalone `MANUAL_WALLET` blind UI copy-back: `PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`, with a separate sender-side `lightwalletd` sync reporting the transaction mined post-NU8), and
+  3. `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` on Windows (`LOCAL_WALLET_DB`: `PAYLOAD_MATCH` · `BOUND` · `UNKNOWN` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`), verified via standalone read-only SQL rather than `scripts/local-watcher.mjs` because ZKool’s SQLite schema and pool numbering differ from `zcash_client_sqlite`.
+
+  All three remain `NEEDS_RECHECK` because none includes an independent validating-node RPC inclusion proof; the shipped default presets and screenshots remain simulated.
 - **One receipt per Workbench run.** One A-to-B receipt cannot verify every payment in a batch. The Workbench requires one Orchard-only Testnet Unified Address. The Inspector can examine multiple recipients and other supported address formats. Custom assets are unsupported.
 - **Self-reported evidence.** A MATCH cannot authenticate a wallet, prove ownership or guarantee finality. Observations come from a person or from wallet B's own CLI output. An explorer can confirm inclusion but cannot see the decrypted memo.
 - **CSV contract.** `zcash-devtool list-tx --mode csv` prints a blank memo cell for several different memo states and does not escape commas or newlines. The watcher therefore only matches short, single-line ASCII codes. Record Unicode stress-pack memos by manual entry, and use an isolated wallet B.

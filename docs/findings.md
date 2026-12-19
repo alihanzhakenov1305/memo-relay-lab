@@ -92,7 +92,9 @@ All five preserve the four bytes of `memo=77u_QQ` (`efbbbf41`). **This is a text
 
 **Observed.** In `@elemental-zcash/zaddr_wasm_parser@0.2.0`, `is_valid_zcash_address()` returned `true` for the lowercase fixture and `false` for its uppercase and mixed-case forms. Lab reports `INVALID_ADDRESS` for both. Rust accepts uppercase and returns lowercase. The other three JS parsers accept and retain uppercase. Only `@z-labs/zip321` accepts mixed case.
 
-**Scope.** `src/`, dependencies and tests remain frozen. This audit records the decoder behavior without changing it.
+**Scope.** During the baseline audit at `72d6da9425ac2c5aae912ce3c7075a16d7501580` (`memo-relay-lab@2.2.0`), `src/`, dependencies and tests remained frozen, so the 45 / 46 matrix above records that baseline behavior faithfully.
+
+**Resolution (branch `polish/final-audit`).** Fixed in [`src/address.ts`](../src/address.ts): all-uppercase Unified Addresses (`U1...`, `UTEST1...`) are now lowercased before decoding with `@elemental-zcash/zaddr_wasm_parser` and verified to decode to `type === 'unified'`, while mixed-case Bech32m UAs remain strictly rejected and Base58 transparent/Sprout addresses (`t1`, `t3`, `tm`, `t2`, `zc`, `zt`) preserve strict case-sensitivity. Covered by unit tests in [`src/address.unit.test.ts`](../src/address.unit.test.ts).
 
 ## 4. Reproducibility
 

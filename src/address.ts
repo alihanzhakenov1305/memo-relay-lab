@@ -11,14 +11,20 @@ export const ORCHARD_TEST_FIXTURE =
   'utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8';
 const keys = ['orchard', 'sapling', 'p2pkh', 'p2sh', 'tex'] as const;
 type Receivers = Partial<Record<(typeof keys)[number], string>>;
+/** ZIP-316 Bech32m accepts all-uppercase UAs (`U1...`, `UTEST1...`); mixed case is rejected.
+ * Base58 transparent/Sprout addresses (`t1`, `t3`, `tm`, `t2`, `zc`, `zt`) remain strictly case-sensitive. */
+const ALL_UPPER_UA = /^U(?:TEST)?1[0-9A-Z]+$/;
 function decode(address: string) {
   if (!address || address.length > 4096 || /[^A-Za-z0-9]/.test(address))
     throw new Zip321Error('INVALID_ADDRESS');
+  const candidate = ALL_UPPER_UA.test(address) ? address.toLowerCase() : address;
   try {
-    if (!is_valid_zcash_address(address)) throw new Zip321Error('INVALID_ADDRESS');
-    const normalized = normalize_zcash_address(address);
+    if (!is_valid_zcash_address(candidate)) throw new Zip321Error('INVALID_ADDRESS');
+    const normalized = normalize_zcash_address(candidate);
     if (!normalized || /[^A-Za-z0-9]/.test(normalized)) throw new Zip321Error('INVALID_ADDRESS');
-    return { normalized, type: get_zcash_address_type(normalized) };
+    const type = get_zcash_address_type(normalized);
+    if (candidate !== address && type !== 'unified') throw new Zip321Error('INVALID_ADDRESS');
+    return { normalized, type };
   } catch {
     throw new Zip321Error('INVALID_ADDRESS');
   }

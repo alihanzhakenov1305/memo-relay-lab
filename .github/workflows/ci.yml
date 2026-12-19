@@ -52,6 +52,9 @@ jobs:
       - name: Watcher tests
         run: npm run test:watcher
 
+      - name: ZKool synthetic SQL verification
+        run: npm run test:zkool-sql
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 

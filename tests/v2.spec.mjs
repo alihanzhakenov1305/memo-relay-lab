@@ -171,6 +171,26 @@ for (const width of [1440, 375]) {
       await page.reload();
       await button(page, /^Matrix/).click();
       await expect(page.locator('.log')).toContainText('0 runs');
+      await expect(
+        page.getByRole('link', { name: /published cross-client results/i }),
+      ).toHaveAttribute(
+        'href',
+        'https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/nu8-ecosystem-matrix.md',
+      );
+      await button(page, 'Workbench').click();
+      await expect(
+        page.getByRole('link', { name: /Cross-client evidence/i }),
+      ).toHaveAttribute(
+        'href',
+        'https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/nu8-ecosystem-matrix.md',
+      );
+      await expect(
+        page.getByRole('link', { name: /Reproduce parser findings/i }),
+      ).toHaveAttribute(
+        'href',
+        'https://github.com/alihanzhakenov1305/memo-relay-lab/blob/main/docs/findings.md',
+      );
+      await fits(page);
     });
     test('blocks paste, typed keys, leaked files and malformed schemas', async ({ page }) => {
       const input = page.getByLabel('Memo code', { exact: true });
