@@ -10,7 +10,7 @@ It runs entirely in your browser. There is no server, no account and no tracking
 
 **Live Demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) — runs 100% client-side in your browser with zero external network requests after load.
 
-**Live Testnet NU8 result — `NEEDS_RECHECK`.** The [live verification matrix](#live-verification-and-compatibility-matrix) records a matching payload bound to one wallet B output. Inclusion was `SERVER_REPORTED` by lightwalletd. The shipped examples and screenshots are simulated.
+**Live Testnet NU8 results — `NEEDS_RECHECK`.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed shielded Ironwood transfers on NU8 (`42e13092`): a pre-event `zcash-devtool@8e760fe8` `LOCAL_WALLET_DB` run (`SERVER_REPORTED`) and a Build Weekend (Dec 19, 2026) cross-client `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` blind UI copy-back verification of a 133-byte Kazakh Cyrillic + ZWJ emoji memo (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` without validating-node proof). The shipped examples and screenshots are simulated.
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -44,11 +44,14 @@ limits of the evidence during judging.
   memo comparison, local watcher, compatibility matrix, redacted reports,
   stress vectors, tests, and CI. Reused code and fixtures are credited under
   Attribution. Any transfer completed before December 19 is pre-event evidence.
-- **Build Weekend (December 19–20, 2026, UTC+5):** This baseline claims no
-  weekend work. The submission will list the changes completed during the
-  event with their commit IDs and link any redacted Testnet evidence obtained
-  during the event. Simulated runs and unverified wallet handoffs are labeled
-  separately.
+- **Build Weekend (December 19–20, 2026, UTC+5):** On December 19, we executed a
+  live cross-client NU8 Testnet Ironwood transfer from `zcash-devtool@8e760fe8`
+  to a teammate's `ZKool 6.40.1+416` (macOS) wallet carrying a combined Kazakh
+  Cyrillic + ZWJ emoji stress memo (133 UTF-8 bytes, 73 code points), verified
+  byte-for-byte via blind UI copy-back and confirmed mined at block `4761402` via
+  sender-side read-only sync. We recorded the redacted result and UX note in the
+  compatibility matrix and updated this README while keeping application code
+  frozen. Simulated runs and unverified wallet handoffs are labeled separately.
 
 ## 2. Project Description
 
@@ -180,9 +183,10 @@ The read-only SQLite watcher matched one incoming output in wallet B. Without a 
 
 | Wallet build | Provenance / source | Network / branch | Verdict | Memo encoding | Redaction |
 | --- | --- | --- | --- | --- | --- |
-| `zcash-devtool@8e760fe8` | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
+| `zcash-devtool@8e760fe8` (pre-event) | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
+| `ZKool 6.40.1+416` (macOS, Dec 19) | `MANUAL_WALLET` (blind UI copy-back from `zcash-devtool@8e760fe8` → ZKool, Ironwood shielded pool; 133-byte Kazakh Cyrillic + ZWJ emoji stress memo, 73 code points, block `4761402`) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`) — `SERVER_REPORTED` with sender-side lightwalletd chain check | `WALLET_TEXT` | `REDACTED_MANUAL_RECORD` |
 
-Open **How to read the three checks** in Step 03. The amount, padded memo bytes and display text matched. `BOUND` links a txid to a specific wallet output by pool and index in the supplied record. Here, `SERVER_REPORTED` stays `NEEDS_RECHECK`.
+Open **How to read the three checks** in Step 03. For `zcash-devtool@8e760fe8`, the amount, padded memo bytes and display text matched, and `BOUND` links a txid to a specific wallet output by pool and index in the supplied record; `SERVER_REPORTED` stays `NEEDS_RECHECK`. For `ZKool 6.40.1+416`, the blind copy-back matched the expected 133-byte UTF-8 memo byte-for-byte with zero whitespace, NUL or normalization drift, and sender-side read-only sync confirmed mining at block `4761402` (`42e13092`); because no raw ZIP-302 bytes export, output-level binding or validating-node proof was supplied, it stays `NEEDS_RECHECK`. Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
 
 For an imported observation, `CONFIRMED` means the file supplies internally consistent chain metadata labeled `VALIDATING_NODE`. The offline browser cannot authenticate the wallet or node that produced the file, query a node or independently establish finality.
 
@@ -208,7 +212,7 @@ The watcher tests use synthetic CSV, mock executables and portable JSON rows. Th
 
 ## 7. Project Limitations
 
-- **Live NU8 verification is `SERVER_REPORTED` without validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records a completed real A-to-B Testnet NU8 transfer (`zcash-devtool@8e760fe8`, `LOCAL_WALLET_DB`) that remains `NEEDS_RECHECK` because chain inclusion relied on `lightwalletd` rather than an independent validating node RPC proof; the shipped default presets and screenshots remain simulated.
+- **Live NU8 verification lacks independent validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed real Testnet NU8 Ironwood transfers: `zcash-devtool@8e760fe8` (`LOCAL_WALLET_DB`, `SERVER_REPORTED`) and `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` (`MANUAL_WALLET` blind UI copy-back, `UNBOUND` / `UNKNOWN` standalone or `SERVER_REPORTED` with sender-side lightwalletd sync). Both remain `NEEDS_RECHECK` because neither includes an independent validating-node RPC inclusion proof; the shipped default presets and screenshots remain simulated.
 - **One receipt per Workbench run.** One A-to-B receipt cannot verify every payment in a batch. The Workbench requires one Orchard-only Testnet Unified Address. The Inspector can examine multiple recipients and other supported address formats. Custom assets are unsupported.
 - **Self-reported evidence.** A MATCH cannot authenticate a wallet, prove ownership or guarantee finality. Observations come from a person or from wallet B's own CLI output. An explorer can confirm inclusion but cannot see the decrypted memo.
 - **CSV contract.** `zcash-devtool list-tx --mode csv` prints a blank memo cell for several different memo states and does not escape commas or newlines. The watcher therefore only matches short, single-line ASCII codes. Record Unicode stress-pack memos by manual entry, and use an isolated wallet B.
