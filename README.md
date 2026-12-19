@@ -2,7 +2,7 @@
 
 **Did the memo arrive?** A wallet can parse a shielded payment request correctly and still show the recipient a different amount or memo. Memo Relay Lab compares the request with wallet B’s receipt, highlights changes and produces a redacted bug report. It separates a payload match from evidence of delivery and chain inclusion.
 
-It runs entirely in your browser. There is no server, no account and no tracking, and it never asks for keys.
+The browser workbench runs locally; the optional CLI watcher is separate. There is no server, no account and no tracking, and it never asks for keys.
 
 **Zcash Build Weekend Kazakhstan · Category VI · Developer Tools & Infrastructure**
 
@@ -10,17 +10,17 @@ It runs entirely in your browser. There is no server, no account and no tracking
 
 **Live Demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) — runs 100% client-side in your browser with zero external network requests after load.
 
-**Live Testnet NU8 results — `NEEDS_RECHECK`.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed shielded Ironwood transfers on NU8 (`42e13092`): a pre-event `zcash-devtool@8e760fe8` `LOCAL_WALLET_DB` run (`SERVER_REPORTED`) and a Build Weekend (Dec 19, 2026) cross-client `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` blind UI copy-back verification of a 133-byte Kazakh Cyrillic + ZWJ emoji memo (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` without validating-node proof). The shipped examples and screenshots are simulated.
+**Live Testnet NU8 results — `NEEDS_RECHECK`.** Two completed Testnet NU8 Ironwood runs are recorded in the [live verification matrix](#live-verification-and-compatibility-matrix) with exact wallet builds, Unicode details and verification axes. The shipped examples and screenshots are simulated.
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
 ## 1. Team
 
-| Team member | Role and contributions |
+| Name | Role |
 | --- | --- |
-| [Alikhan](https://github.com/alihanzhakenov1305) | Project lead, team coordination, system architecture, privacy and CSP security model, reconciliation engine, direct SQLite watcher for NU8/Ironwood, live Testnet verification, judge diagnostics, multiple rounds of audits and GitHub Pages CI/CD deployment |
-| Mukhidin | Initial ZIP-321, UI and documentation contributions and test coverage on the `judge-ready` branch |
-| Adil | Demo walkthrough video, presentation and buildz.cash submission packaging (non-code role) |
+| [Alikhan](https://github.com/alihanzhakenov1305) | Project lead: architecture, reconciliation engine, local watcher, privacy/CSP model, live QA and CI/CD |
+| Mukhidin | Initial ZIP-321, UI, docs and test coverage on the `judge-ready` branch |
+| Adil | Demo video, presentation and buildz.cash submission packaging (non-code) |
 
 The buildz.cash submission form provides the final submission commit SHA.
 
@@ -33,10 +33,6 @@ parser and watcher fixes, diagnostics, UI work, and documentation. We also used
 an OpenAI assistant for a second-pass audit and to draft the verification
 runbook. AI output is not evidence of a successful Testnet transfer.
 
-Alikhan, Mukhidin and Adil share responsibility for the submission. Their
-roles are listed above. We will explain the implementation, tests and
-limits of the evidence during judging.
-
 ### Development Timeline (Pre-Hackathon vs. Build Weekend Dec 19–20)
 
 - **Pre-Hackathon (December 12–16, 2026):** The baseline at
@@ -47,11 +43,13 @@ limits of the evidence during judging.
 - **Build Weekend (December 19–20, 2026, UTC+5):** On December 19, we executed a
   live cross-client NU8 Testnet Ironwood transfer from `zcash-devtool@8e760fe8`
   to a teammate's `ZKool 6.40.1+416` (macOS) wallet carrying a combined Kazakh
-  Cyrillic + ZWJ emoji stress memo (133 UTF-8 bytes, 73 code points), verified
-  byte-for-byte via blind UI copy-back and confirmed mined at block `4761402` via
-  sender-side read-only sync. We recorded the redacted result and UX note in the
-  compatibility matrix and updated this README while keeping application code
-  frozen. Simulated runs and unverified wallet handoffs are labeled separately.
+  Cyrillic + ZWJ emoji stress memo (133 UTF-8 bytes, 73 code points). The
+  recipient's blind UI copy-back matched the expected display text and amount
+  byte-for-byte; separately, sender-side read-only `lightwalletd` sync reported
+  the transaction mined post-NU8 (`42e13092`). We recorded the redacted result
+  and UX note in the compatibility matrix and updated this README while keeping
+  application code frozen. Simulated runs and unverified wallet handoffs are
+  labeled separately.
 
 ## 2. Project Description
 
@@ -184,9 +182,15 @@ The read-only SQLite watcher matched one incoming output in wallet B. Without a 
 | Wallet build | Provenance / source | Network / branch | Verdict | Memo encoding | Redaction |
 | --- | --- | --- | --- | --- | --- |
 | `zcash-devtool@8e760fe8` (pre-event) | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
-| `ZKool 6.40.1+416` (macOS, Dec 19) | `MANUAL_WALLET` (blind UI copy-back from `zcash-devtool@8e760fe8` → ZKool, Ironwood shielded pool; 133-byte Kazakh Cyrillic + ZWJ emoji stress memo, 73 code points, block `4761402`) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`) — `SERVER_REPORTED` with sender-side lightwalletd chain check | `WALLET_TEXT` | `REDACTED_MANUAL_RECORD` |
+| `ZKool 6.40.1+416` (macOS, Dec 19) | `MANUAL_WALLET` (blind UI copy-back from `zcash-devtool@8e760fe8` → ZKool, Ironwood shielded pool; 133-byte Kazakh Cyrillic + ZWJ emoji stress memo, 73 code points, post-NU8) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`) | `WALLET_TEXT` | `REDACTED_MANUAL_RECORD` |
 
-Open **How to read the three checks** in Step 03. For `zcash-devtool@8e760fe8`, the amount, padded memo bytes and display text matched, and `BOUND` links a txid to a specific wallet output by pool and index in the supplied record; `SERVER_REPORTED` stays `NEEDS_RECHECK`. For `ZKool 6.40.1+416`, the blind copy-back matched the expected 133-byte UTF-8 memo byte-for-byte with zero whitespace, NUL or normalization drift, and sender-side read-only sync confirmed mining at block `4761402` (`42e13092`); because no raw ZIP-302 bytes export, output-level binding or validating-node proof was supplied, it stays `NEEDS_RECHECK`. Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
+Open **How to read the three checks** in Step 03. For `zcash-devtool@8e760fe8`, the amount, padded memo bytes and display text matched, and `BOUND` links a txid to a specific wallet output by pool and index in the supplied record; `SERVER_REPORTED` stays `NEEDS_RECHECK`.
+
+For `ZKool 6.40.1+416`, two separate facts are recorded without merging them into one verdict:
+- **Recipient standalone `MANUAL_WALLET` observation:** Both the displayed amount and the copied UTF-8 display text matched the expected request with zero whitespace, NUL or normalization drift. Only copied UTF-8 display text was checked (not raw 512-byte ZIP-302 bytes), and no output-level binding or chain metadata was exported, so `reconcile` returns `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`).
+- **Separate sender-side check:** Read-only sender-side `lightwalletd` sync (`testnet.zec.rocks:443`, `LIGHTWALLETD_ONLY`) reported the transaction mined post-NU8 (`42e13092`).
+
+Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
 
 For an imported observation, `CONFIRMED` means the file supplies internally consistent chain metadata labeled `VALIDATING_NODE`. The offline browser cannot authenticate the wallet or node that produced the file, query a node or independently establish finality.
 
@@ -195,7 +199,8 @@ Keep rechecks for one wallet B account in the same Workbench run. A zero-row SQL
 ## 6. Testing
 
 ```sh
-npm run verify     # everything below, in the same order as CI
+npx playwright install chromium   # one-time browser install for E2E
+npm run verify                    # everything below, in the same order as CI
 ```
 
 | Command | What it covers | Result on Windows, Node 24 |
@@ -206,13 +211,13 @@ npm run verify     # everything below, in the same order as CI
 | `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
 | `npx playwright install chromium` then `npm run test:e2e` | 34 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 34 passed, 0 skipped |
 
-[GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for every push and pull request, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
+[GitHub Actions](.github/workflows/ci.yml) runs the same suites on Node 24 and 26 for pushes to `main` and `judge-ready`, pull requests, and manual `workflow_dispatch` runs, and fails if a test writes to tracked files. To refresh the README screenshots, run `npm run screenshots`.
 
 The watcher tests use synthetic CSV, mock executables and portable JSON rows. The SQLite integration case runs under `npm test` against a temporary database. Local runs include it when the sqlite3 CLI is available. CI and the [Pages build](.github/workflows/deploy-pages.yml) require the CLI. Pages runs typechecking, unit tests and watcher tests before building the bundle. These tests do not establish real signing, delivery or node behaviour.
 
 ## 7. Project Limitations
 
-- **Live NU8 verification lacks independent validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed real Testnet NU8 Ironwood transfers: `zcash-devtool@8e760fe8` (`LOCAL_WALLET_DB`, `SERVER_REPORTED`) and `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` (`MANUAL_WALLET` blind UI copy-back, `UNBOUND` / `UNKNOWN` standalone or `SERVER_REPORTED` with sender-side lightwalletd sync). Both remain `NEEDS_RECHECK` because neither includes an independent validating-node RPC inclusion proof; the shipped default presets and screenshots remain simulated.
+- **Live NU8 verification lacks independent validating-node proof.** The [live verification matrix](#live-verification-and-compatibility-matrix) records two completed real Testnet NU8 Ironwood transfers: `zcash-devtool@8e760fe8` (`LOCAL_WALLET_DB`, `SERVER_REPORTED`) and `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` (standalone `MANUAL_WALLET` blind UI copy-back: `PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`, with a separate sender-side `lightwalletd` sync reporting the transaction mined post-NU8). Both remain `NEEDS_RECHECK` because neither includes an independent validating-node RPC inclusion proof; the shipped default presets and screenshots remain simulated.
 - **One receipt per Workbench run.** One A-to-B receipt cannot verify every payment in a batch. The Workbench requires one Orchard-only Testnet Unified Address. The Inspector can examine multiple recipients and other supported address formats. Custom assets are unsupported.
 - **Self-reported evidence.** A MATCH cannot authenticate a wallet, prove ownership or guarantee finality. Observations come from a person or from wallet B's own CLI output. An explorer can confirm inclusion but cannot see the decrypted memo.
 - **CSV contract.** `zcash-devtool list-tx --mode csv` prints a blank memo cell for several different memo states and does not escape commas or newlines. The watcher therefore only matches short, single-line ASCII codes. Record Unicode stress-pack memos by manual entry, and use an isolated wallet B.
@@ -229,4 +234,4 @@ The walkthrough video (up to three minutes) will be linked in the buildz.cash su
 
 ### Attribution
 
-Kris Nuttycombe and Daira-Emma Hopwood wrote ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy's readiness notes supplied the public decoder fixture. The 13 official + 10 derived vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. The BIP-39 English wordlist comes from [bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). Runtime dependencies are React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), and @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). The Inter typeface by Rasmus Andersson is bundled from @fontsource-variable/inter 5.3.2 under the SIL Open Font License 1.1 and served from the same origin, so the page looks the same on Windows, Linux and macOS without an external request. [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy's notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Lockfile](package-lock.json)
+Kris Nuttycombe and Daira-Emma Hopwood wrote ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy's readiness notes supplied the public decoder fixture. The 13 official + 10 derived vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. The BIP-39 English wordlist comes from [bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt), BIP-39 (MIT). Runtime dependencies are React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), and @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). The Inter typeface by Rasmus Andersson is bundled from @fontsource-variable/inter 5.3.2 under the SIL Open Font License 1.1 and served from the same origin, so the page looks the same on Windows, Linux and macOS without an external request. [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy's notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Lockfile](package-lock.json)
