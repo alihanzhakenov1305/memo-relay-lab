@@ -20,4 +20,19 @@
      - *Recipient standalone `MANUAL_WALLET` observation:* Both the displayed amount and the copied UTF-8 display text matched the expected request byte-for-byte with zero whitespace, NUL, or Unicode normalization drift. Only copied UTF-8 display text was checked (not raw 512-byte ZIP-302 bytes), without output-level binding or chain metadata, so `reconcile` returns `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`).
      - *Separate sender-side check:* Read-only sender-side `lightwalletd` sync (`testnet.zec.rocks:443`, `LIGHTWALLETD_ONLY`) reported the transaction mined post-NU8 (`42e13092`).
      - *Observed Testnet UX quirk:* ZKool displayed the ticker as `ZEC` instead of `TAZ` on Testnet.
+  3. **Build Weekend cross-client DB-verified run (December 19, 2026; `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` on Windows desktop):** Read-only inspection of an unencrypted SQLite DB copy of the receiving Windows ZKool wallet verified the full 512-byte ZIP-302 memo field and output-level binding. No validating-node proof is present, so status remains `LOCAL_WALLET_DB` · `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `UNKNOWN` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`).
+
+     | Field | Observed / Verified Value |
+     | --- | --- |
+     | Transfer | `TESTNET` / `NU8` (`42e13092`), `zcash-devtool@8e760fe8` → `ZKool 6.40.1+416` (Windows), `0.001 TAZ` (`100000` zatoshi) |
+     | Case / Memo | `MRL-ZK01 (kazakh-cyrillic + emoji-sequences)` (133 UTF-8 bytes, 73 code points) |
+     | Mined height | `4763294` (`>=` min target `4763291`, `>=` NU8 activation `4726000`) |
+     | Raw 512-byte `memo_bytes` SHA-256 | `1acf004202a80953c230144db04910e4bcc19f3cbb06c86c080b839eb3e7b5e3` (`MATCH`; trailing bytes `133..511` all `0x00`) |
+     | Trimmed 133-byte UTF-8 SHA-256 | `426540e3c712156b9d2b01091ce4fe42cf027257299a45f0b48dceb56a64fa6c` (`MATCH`); `memos.memo_text` verbatim match |
+     | Structural binding | Unique 1-row join via reversed 32-byte `txid` BLOB → `transactions` (`UNIQUE(account, txid)`) → `notes` (`pool=3`, `scope=0`, `value=100000`) → `memos` (`pool=3`, `vout=1`, `UNIQUE(tx, pool, vout)`) |
+     | Pool observations | Sender pool: `Ironwood`; ZKool UI badge: `I 0,001`; `sync_heights` tracks pools `0..3`; row stores `notes.pool=3` / `memos.pool=3` (contrast with `zcash_client_sqlite`, where `output_pool=3` is Orchard and `4` is Ironwood) |
+     | Observed fee discrepancy | ZKool `transactions.fee=2000` vs sender-reported `20000` zatoshi (noted neutrally without speculating on cause) |
+     | UI rendering note | Kazakh Cyrillic and emoji sequences rendered cleanly on Windows ZKool `Memos` tab; the regional-indicator flag displayed as `kz` (Windows font fallback rather than memo byte loss) |
+
+     *Schema and inclusion limits:* `headers` contains only heights `4763277` and `4763301` (no row for `4763294` and no `consensus_branch_id`), so inclusion from the DB copy alone stays `UNKNOWN` (`NO_CONFIRMATION_METADATA`). The `outputs` table is empty (`0` rows; `is_change` is inferred from `scope=0`). `scripts/local-watcher.mjs` currently parses `zcash_client_sqlite` only, not ZKool's schema.
 - A server tip or transparent transaction cannot establish shielded memo delivery.

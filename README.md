@@ -10,7 +10,7 @@ The browser workbench runs locally; the optional CLI watcher is separate. There 
 
 **Live Demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) — runs 100% client-side in your browser with zero external network requests after load.
 
-**Live Testnet NU8 results — `NEEDS_RECHECK`.** Two completed Testnet NU8 Ironwood runs are recorded in the [live verification matrix](#live-verification-and-compatibility-matrix) with exact wallet builds, Unicode details and verification axes. The shipped examples and screenshots are simulated.
+**Live Testnet NU8 results — `NEEDS_RECHECK`.** Three completed Testnet NU8 Ironwood runs are recorded in the [live verification matrix](#live-verification-and-compatibility-matrix) with exact wallet builds, Unicode details and verification axes. The shipped examples and screenshots are simulated.
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -49,8 +49,12 @@ runbook. AI output is not evidence of a successful Testnet transfer.
   the transaction mined post-NU8 (`42e13092`). We recorded the redacted result
   and UX note in the compatibility matrix and updated this README while keeping
   application code frozen. Simulated runs and unverified wallet handoffs are
-  labeled separately. The [ZIP-321 and ZIP-302 audit](docs/findings.md)
-  compares five parsers across 46 URIs.
+  labeled separately. A follow-up Windows desktop `ZKool 6.40.1+416` receipt
+  for the same 133-byte case (`MRL-ZK01`, `0.001 TAZ`, height `4763294`) was
+  verified read-only via an unencrypted SQLite copy (`LOCAL_WALLET_DB` ·
+  `NEEDS_RECHECK`: `BOUND · RAW_BYTES_MATCH`); see
+  [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md). The
+  [ZIP-321 and ZIP-302 audit](docs/findings.md) compares five parsers across 46 URIs.
 
 ## 2. Project Description
 
@@ -184,6 +188,7 @@ The read-only SQLite watcher matched one incoming output in wallet B. Without a 
 | --- | --- | --- | --- | --- | --- |
 | `zcash-devtool@8e760fe8` (pre-event) | `LOCAL_WALLET_DB` (direct read-only `zcash_client_sqlite` inspection, Ironwood shielded pool) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `SERVER_REPORTED` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`) | `ZIP302_FIELD` | `PER_EXPORT_SALTED_SHA256` |
 | `ZKool 6.40.1+416` (macOS, Dec 19) | `MANUAL_WALLET` (blind UI copy-back from `zcash-devtool@8e760fe8` → ZKool, Ironwood shielded pool; 133-byte Kazakh Cyrillic + ZWJ emoji stress memo, 73 code points, post-NU8) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `UNBOUND` · `UNKNOWN` · `NOT_COMPARED` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`) | `WALLET_TEXT` | `REDACTED_MANUAL_RECORD` |
+| `ZKool 6.40.1+416` (Windows, Dec 19) | `LOCAL_WALLET_DB` (read-only unencrypted SQLite copy, `zcash-devtool@8e760fe8` → ZKool, `MRL-ZK01`, `0.001 TAZ`, height `4763294`; sender pool `Ironwood`, ZKool `notes.pool=3`/`memos.pool=3`) | `TESTNET` / `NU8` (`42e13092`) | `NEEDS_RECHECK` (`PAYLOAD_MATCH` · `BOUND` · `UNKNOWN` · `RAW_BYTES_MATCH` · `DISPLAY_TEXT_MATCH`; `NO_CONFIRMATION_METADATA`) | `ZIP302_FIELD` | `REDACTED_DB_AUDIT` |
 
 Open **How to read the three checks** in Step 03. For `zcash-devtool@8e760fe8`, the amount, padded memo bytes and display text matched, and `BOUND` links a txid to a specific wallet output by pool and index in the supplied record; `SERVER_REPORTED` stays `NEEDS_RECHECK`.
 
@@ -192,6 +197,8 @@ For `ZKool 6.40.1+416`, two separate facts are recorded without merging them int
 - **Separate sender-side check:** Read-only sender-side `lightwalletd` sync (`testnet.zec.rocks:443`, `LIGHTWALLETD_ONLY`) reported the transaction mined post-NU8 (`42e13092`).
 
 Minor Testnet UX quirk observed: ZKool displays ticker `ZEC` instead of `TAZ` on Testnet.
+
+For the Windows desktop `ZKool 6.40.1+416` read-only SQLite evidence table (512-byte and 133-byte SHA-256 matches, structural binding, `headers`/`outputs` limits, pool-ID note, and `kz` flag font fallback), see [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md).
 
 The [parser matrix](docs/findings.md#2-cross-parser-compatibility-matrix) compares URI acceptance and decoded memo text.
 
