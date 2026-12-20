@@ -1,12 +1,49 @@
 {
   "seed": 52495106,
   "count": 10000,
-  "differing": 5688,
+  "differing": 9600,
   "totals": {
     "memo-relay-lab": 931,
     "zcash-zip321": 732,
     "shielded-zec-checkout": 2127,
-    "@z-labs/zip321": 5287
+    "@z-labs/zip321": 5287,
+    "@siwz/core": 6160,
+    "@cicero-zcash/core": 9424,
+    "zcashname-sdk": 9424
+  },
+  "status": {
+    "rust-zip321": {
+      "returned": 4590,
+      "statusMatches": 10000
+    },
+    "memo-relay-lab": {
+      "returned": 4522,
+      "statusMatches": 9268
+    },
+    "zcash-zip321": {
+      "returned": 4723,
+      "statusMatches": 9469
+    },
+    "shielded-zec-checkout": {
+      "returned": 3941,
+      "statusMatches": 8271
+    },
+    "@z-labs/zip321": {
+      "returned": 8091,
+      "statusMatches": 6101
+    },
+    "@siwz/core": {
+      "returned": 5085,
+      "statusMatches": 6233
+    },
+    "@cicero-zcash/core": {
+      "returned": 10000,
+      "statusMatches": 4590
+    },
+    "zcashname-sdk": {
+      "returned": 10000,
+      "statusMatches": 4590
+    }
   },
   "labDifferences": {
     "total": 931,
@@ -40,12 +77,151 @@
       }
     ]
   },
-  "sha256": "df2a2c3bd282a65f51134ae25c1c711809a44fa930fff1195ce71ce2d58f8a76",
+  "sha256": "ea7d6355879da03683dc59f0ed2c535ae8a792eaeab0dfc3db33f5aae1a41bfe",
   "byCause": {
+    "Amount regex rejects leading zeroes": [
+      {
+        "rule": "leading-zeros",
+        "parser": "@siwz/core",
+        "field": "rejected",
+        "hits": 88,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=01"
+      }
+    ],
+    "Amount string returned without grammar check": [
+      {
+        "rule": "excess-precision",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.000000001"
+      },
+      {
+        "rule": "excess-precision",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.000000001"
+      },
+      {
+        "rule": "exponent",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1e-5"
+      },
+      {
+        "rule": "exponent",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1e-5"
+      },
+      {
+        "rule": "missing-whole",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=.5"
+      },
+      {
+        "rule": "missing-whole",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=.5"
+      },
+      {
+        "rule": "missing-fraction",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1."
+      },
+      {
+        "rule": "missing-fraction",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1."
+      },
+      {
+        "rule": "positive-sign",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=+1"
+      },
+      {
+        "rule": "positive-sign",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=+1"
+      },
+      {
+        "rule": "negative-sign",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=-1"
+      },
+      {
+        "rule": "negative-sign",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=-1"
+      }
+    ],
+    "Amount normalized before validation": [
+      {
+        "rule": "missing-fraction",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 117,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1."
+      },
+      {
+        "rule": "positive-sign",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 89,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=+1"
+      },
+      {
+        "rule": "excess-precision",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 12,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.000000010"
+      }
+    ],
     "Missing 21 million ZEC ceiling": [
       {
         "rule": "over-limit",
         "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=21000001"
+      },
+      {
+        "rule": "over-limit",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 106,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=21000001"
+      },
+      {
+        "rule": "over-limit",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=21000001"
+      },
+      {
+        "rule": "over-limit",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 201,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=21000001"
@@ -65,12 +241,54 @@
         "field": "accepted",
         "hits": 150,
         "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
+      },
+      {
+        "rule": "zero-transparent",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 85,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
+      },
+      {
+        "rule": "zero-transparent",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 150,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
+      },
+      {
+        "rule": "zero-transparent",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 150,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
       }
     ],
     "Percent decoding applied to typed fields": [
       {
         "rule": "escaped-amount",
         "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=%31"
+      },
+      {
+        "rule": "escaped-amount",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 1,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=%31"
+      },
+      {
+        "rule": "escaped-amount",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=%31"
+      },
+      {
+        "rule": "escaped-amount",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 201,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=%31"
@@ -88,6 +306,27 @@
         "field": "accepted",
         "hits": 197,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%51Q"
+      },
+      {
+        "rule": "escaped-base64",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 106,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%51Q"
+      },
+      {
+        "rule": "escaped-base64",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 106,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%51Q"
+      },
+      {
+        "rule": "escaped-base64",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 106,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%51Q"
       }
     ],
     "Case-sensitive vs folded payment keys": [
@@ -104,6 +343,124 @@
         "field": "amount",
         "hits": 201,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?Amount=1"
+      }
+    ],
+    "Last amount wins": [
+      {
+        "rule": "duplicate-amount",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 90,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1&amount=99"
+      }
+    ],
+    "First amount wins": [
+      {
+        "rule": "duplicate-amount",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1&amount=99"
+      },
+      {
+        "rule": "duplicate-amount",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1&amount=99"
+      }
+    ],
+    "Indexed fields not validated": [
+      {
+        "rule": "address-conflict",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 103,
+        "uri": "zcash:?address=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez&address.0=utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "address-conflict",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 103,
+        "uri": "zcash:?address=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez&address.0=utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "zero-index",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 107,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount.0=1"
+      },
+      {
+        "rule": "zero-index",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount.0=1"
+      },
+      {
+        "rule": "zero-index",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount.0=1"
+      },
+      {
+        "rule": "padded-index",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:?amount.01=1&address.1=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      },
+      {
+        "rule": "padded-index",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:?amount.01=1&address.1=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      },
+      {
+        "rule": "missing-address",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 98,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo.1="
+      },
+      {
+        "rule": "missing-address",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo.1="
+      },
+      {
+        "rule": "missing-address",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo.1="
+      },
+      {
+        "rule": "unchecked-indexed-memo",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 418,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez&memo.1=A"
+      },
+      {
+        "rule": "unchecked-indexed-memo",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 801,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez&memo.1=A"
+      },
+      {
+        "rule": "unchecked-indexed-memo",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 801,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez&memo.1=A"
       }
     ],
     "Index grammar allows initial zero": [
@@ -140,6 +497,29 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?req-x="
       }
     ],
+    "Unsupported required flag does not stop parsing": [
+      {
+        "rule": "required",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 111,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?req-x="
+      },
+      {
+        "rule": "required",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?req-x="
+      },
+      {
+        "rule": "required",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?req-x="
+      }
+    ],
     "Rust requires equals on optional parameters": [
       {
         "rule": "optional-flag",
@@ -158,6 +538,27 @@
       {
         "rule": "optional-flag",
         "parser": "shielded-zec-checkout",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      },
+      {
+        "rule": "optional-flag",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 103,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      },
+      {
+        "rule": "optional-flag",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      },
+      {
+        "rule": "optional-flag",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 200,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
@@ -181,6 +582,27 @@
       {
         "rule": "empty-pair",
         "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 132,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      },
+      {
+        "rule": "empty-pair",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 80,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      },
+      {
+        "rule": "empty-pair",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 132,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      },
+      {
+        "rule": "empty-pair",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 132,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
@@ -218,6 +640,56 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?label=%"
       }
     ],
+    "Lead address required": [
+      {
+        "rule": "query-recipient",
+        "parser": "@siwz/core",
+        "field": "rejected",
+        "hits": 1548,
+        "uri": "zcash:?address=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      }
+    ],
+    "Query recipient returned as empty address": [
+      {
+        "rule": "query-recipient",
+        "parser": "@cicero-zcash/core",
+        "field": "empty-address",
+        "hits": 1548,
+        "uri": "zcash:?address=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      },
+      {
+        "rule": "query-recipient",
+        "parser": "zcashname-sdk",
+        "field": "empty-address",
+        "hits": 1548,
+        "uri": "zcash:?address=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      }
+    ],
+    "Indexed recipient retained only in unknown": [
+      {
+        "rule": "additional-recipient",
+        "parser": "@siwz/core",
+        "field": "indices",
+        "hits": 2007,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      }
+    ],
+    "Indexed recipient omitted from payment": [
+      {
+        "rule": "additional-recipient",
+        "parser": "@cicero-zcash/core",
+        "field": "indices",
+        "hits": 2052,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      },
+      {
+        "rule": "additional-recipient",
+        "parser": "zcashname-sdk",
+        "field": "indices",
+        "hits": 2052,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?address.1=ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      }
+    ],
     "Memo decode failure swallowed": [
       {
         "rule": "padding",
@@ -248,6 +720,99 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=A"
       }
     ],
+    "Memo encoding not enforced": [
+      {
+        "rule": "padding",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 96,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=YQ=="
+      },
+      {
+        "rule": "padding",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 96,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=YQ=="
+      },
+      {
+        "rule": "padding",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 96,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=YQ=="
+      },
+      {
+        "rule": "standard-plus",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 87,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=+w"
+      },
+      {
+        "rule": "standard-plus",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 87,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=+w"
+      },
+      {
+        "rule": "standard-slash",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=/w"
+      },
+      {
+        "rule": "standard-slash",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=/w"
+      },
+      {
+        "rule": "standard-slash",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=/w"
+      },
+      {
+        "rule": "escaped-memo",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 101,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%3D"
+      },
+      {
+        "rule": "escaped-memo",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 101,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%3D"
+      },
+      {
+        "rule": "invalid-length",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 95,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=A"
+      },
+      {
+        "rule": "invalid-length",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 95,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=A"
+      },
+      {
+        "rule": "escaped-memo",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 26,
+        "uri": "zcash:utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8?memo=e2%3D"
+      }
+    ],
     "Unused Base64URL bits ignored": [
       {
         "rule": "nonzero-pad-bits",
@@ -262,6 +827,27 @@
         "field": "accepted",
         "hits": 190,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
+      },
+      {
+        "rule": "nonzero-pad-bits",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 85,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
+      },
+      {
+        "rule": "nonzero-pad-bits",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 85,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
+      },
+      {
+        "rule": "nonzero-pad-bits",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 85,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
       }
     ],
     "Missing memo length bound": [
@@ -270,6 +856,27 @@
         "parser": "@z-labs/zip321",
         "field": "accepted",
         "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+      },
+      {
+        "rule": "oversize",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+      },
+      {
+        "rule": "oversize",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+      },
+      {
+        "rule": "oversize",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 102,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
       }
     ],
@@ -319,10 +926,52 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
       },
       {
+        "rule": "arbitrary",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 109,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
+      },
+      {
+        "rule": "arbitrary",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 109,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
+      },
+      {
+        "rule": "arbitrary",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 109,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
+      },
+      {
         "rule": "private-use",
         "parser": "@z-labs/zip321",
         "field": "text",
         "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      },
+      {
+        "rule": "private-use",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 94,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      },
+      {
+        "rule": "private-use",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 94,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      },
+      {
+        "rule": "private-use",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 94,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
       },
       {
@@ -333,6 +982,27 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
       },
       {
+        "rule": "reserved",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
+      },
+      {
+        "rule": "reserved",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
+      },
+      {
+        "rule": "reserved",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
+      },
+      {
         "rule": "empty-marker",
         "parser": "@z-labs/zip321",
         "field": "text",
@@ -340,10 +1010,52 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
       },
       {
+        "rule": "empty-marker",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 93,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
+      },
+      {
+        "rule": "empty-marker",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 93,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
+      },
+      {
+        "rule": "empty-marker",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 93,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
+      },
+      {
         "rule": "invalid-utf8",
         "parser": "@z-labs/zip321",
         "field": "text",
         "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
+      },
+      {
+        "rule": "invalid-utf8",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
+      },
+      {
+        "rule": "invalid-utf8",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 102,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
+      },
+      {
+        "rule": "invalid-utf8",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 102,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
       }
     ],
@@ -370,6 +1082,27 @@
         "field": "text",
         "hits": 200,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
+      },
+      {
+        "rule": "trailing-nul",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 114,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
+      },
+      {
+        "rule": "trailing-nul",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 114,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
+      },
+      {
+        "rule": "trailing-nul",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 114,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
       }
     ],
     "BOM stripped during text decoding": [
@@ -386,12 +1119,77 @@
         "field": "text",
         "hits": 198,
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      },
+      {
+        "rule": "bom",
+        "parser": "@siwz/core",
+        "field": "text",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      },
+      {
+        "rule": "bom",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      },
+      {
+        "rule": "bom",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 104,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      }
+    ],
+    "Explicit empty memo indistinguishable from absent": [
+      {
+        "rule": "empty-memo",
+        "parser": "@cicero-zcash/core",
+        "field": "text",
+        "hits": 76,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo="
+      },
+      {
+        "rule": "empty-memo",
+        "parser": "zcashname-sdk",
+        "field": "raw-bytes",
+        "hits": 76,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo="
+      },
+      {
+        "rule": "empty-memo",
+        "parser": "zcashname-sdk",
+        "field": "padded-bytes",
+        "hits": 76,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo="
+      },
+      {
+        "rule": "empty-memo",
+        "parser": "zcashname-sdk",
+        "field": "text",
+        "hits": 76,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo="
       }
     ],
     "Address validation omitted": [
       {
         "rule": "unified-mixed",
         "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 186,
+        "uri": "zcash:Utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "unified-mixed",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 186,
+        "uri": "zcash:Utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "unified-mixed",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 186,
         "uri": "zcash:Utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
@@ -404,8 +1202,36 @@
         "uri": "zcash:utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjhq"
       },
       {
+        "rule": "unified-checksum",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 124,
+        "uri": "zcash:utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjhq"
+      },
+      {
+        "rule": "unified-checksum",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 124,
+        "uri": "zcash:utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjhq"
+      },
+      {
         "rule": "sapling-mixed",
         "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 175,
+        "uri": "zcash:Ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      },
+      {
+        "rule": "sapling-mixed",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 175,
+        "uri": "zcash:Ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      },
+      {
+        "rule": "sapling-mixed",
+        "parser": "zcashname-sdk",
         "field": "accepted",
         "hits": 175,
         "uri": "zcash:Ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
@@ -418,11 +1244,55 @@
         "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kep"
       },
       {
+        "rule": "sapling-checksum",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 142,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kep"
+      },
+      {
+        "rule": "sapling-checksum",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 142,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kep"
+      },
+      {
         "rule": "long-address",
         "parser": "@z-labs/zip321",
         "field": "accepted",
         "hits": 8,
         "uri": "zcash:utest1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+      },
+      {
+        "rule": "long-address",
+        "parser": "@cicero-zcash/core",
+        "field": "accepted",
+        "hits": 8,
+        "uri": "zcash:utest1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+      },
+      {
+        "rule": "long-address",
+        "parser": "zcashname-sdk",
+        "field": "accepted",
+        "hits": 8,
+        "uri": "zcash:utest1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+      }
+    ],
+    "Address lowercased before Bech32 validation": [
+      {
+        "rule": "unified-mixed",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 109,
+        "uri": "zcash:Utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "sapling-mixed",
+        "parser": "@siwz/core",
+        "field": "accepted",
+        "hits": 86,
+        "uri": "zcash:Ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
       }
     ]
   }

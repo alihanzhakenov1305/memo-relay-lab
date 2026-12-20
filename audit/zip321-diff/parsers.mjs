@@ -8,14 +8,23 @@ const REPO_ROOT = path.resolve(AUDIT_DIR, '..', '..');
 const SZC_PATH = path.join(AUDIT_DIR, 'vendor', 'shielded-zec-checkout', 'zip321.js');
 const SZC_COMMIT = '887c6fb2441801351d3709fdcc6206e2fac9a06d';
 
+// These APIs return a single component object. "accepted" records a return
+// without throwing, even for an empty address or an unvalidated amount.
+const sdkEntries = {
+  '@siwz/core': 'parseZip321',
+  '@cicero-zcash/core': 'parseZip321Uri',
+  'zcashname-sdk': 'parseZip321Uri',
+};
+
 // Clean-clone preflight: check both root and isolated audit node_modules before importing.
 const wasmDir = path.join(REPO_ROOT, 'node_modules', '@elemental-zcash', 'zaddr_wasm_parser');
 if (
   !existsSync(wasmDir) ||
+  Object.keys(sdkEntries).some(name => !existsSync(path.join(AUDIT_DIR, 'node_modules', name))) ||
   !existsSync(path.join(AUDIT_DIR, 'node_modules', 'zcash-zip321')) ||
   !existsSync(path.join(AUDIT_DIR, 'node_modules', '@z-labs', 'zip321'))
 ) {
-  console.error('Missing dependencies. Run: npm ci && npm --prefix audit/zip321-diff ci');
+  console.error('Missing dependencies. Run: npm ci && npm --prefix audit/zip321-diff ci --ignore-scripts');
   process.exit(1);
 }
 
@@ -336,4 +345,70 @@ export function normalizeRust(r, historical = false) {
       memoText: p.displayText, codePoints: p.displayText === null ? null : toCodePoints(p.displayText),
     };
   }));
+}
+
+export const sdkParsers = {};
+export const sdkMetadata = {};
+const pins = JSON.parse(readFileSync(path.join(AUDIT_DIR, 'package.json'), 'utf8')).dependencies;
+for (const [name, entry] of Object.entries(sdkEntries)) {
+  const manifest = JSON.parse(readFileSync(path.join(AUDIT_DIR, 'node_modules', name, 'package.json'), 'utf8'));
+  const parse = (await import(name))[entry];
+  if (manifest.version !== pins[name] || typeof parse !== 'function')
+    throw new Error('Unexpected SDK version or entry point: ' + name);
+  sdkMetadata[name] = { version: manifest.version, entry, scope: 'single payment' };
+  sdkParsers[name] = uri => {
+    let result;
+    try {
+      result = parse(uri);
+    } catch (error) {
+      return rejectedResult(error);
+    }
+    return sdkResult(name, result);
+  };
+}
+
+function sdkResult(name, result) {
+  // Never infer a missing index, recipient or memo from the input URI.
+  // Keep the literal ZEC string, including malformed or out-of-range values.
+  const decimal = /^(\d+)(?:\.(\d{1,8}))?$/.exec(result.amount ?? '');
+  const amount = decimal ? BigInt(decimal[1] + (decimal[2] ?? '').padEnd(8, '0')).toString() : null;
+  const hasRaw = name === 'zcashname-sdk';
+  const memoEncoded = hasRaw && result.memoRaw ? result.memoRaw : null;
+  const memoText = hasRaw ? (memoEncoded === null ? null : result.memoDecoded) : result.memo ?? null;
+  // Only ZNS exposes an encoded memo. Never re-encode replacement text as raw bytes.
+  const bytes = tryB64urlDecode(memoEncoded);
+  const payment = {
+    index: 0, recipient: result.address, amount, memoEncoded,
+    memoBytesHex: bytes?.hex ?? null, memoLen: bytes?.byteLength ?? null,
+    memoPaddedHex: pad512Hex(bytes?.hex), memoKind: null, memoText,
+    codePoints: memoText === null ? null : toCodePoints(memoText),
+  };
+  return { ...summarizePayments([payment]), sdkFields: result, exposesMemoBytes: hasRaw };
+}
+
+export function differences(ref, actual, historical = false) {
+  if (actual.exception) return ['exception/' + actual.exception];
+  if (ref.accepted !== actual.accepted) return [ref.accepted ? 'rejected' : 'accepted'];
+  if (!ref.accepted) return [];
+  if (actual.sdkFields && !actual.sdkFields.address) return ['empty-address'];
+  const byIndex = new Map(actual.payments.map(p => [p.index, p]));
+  const diffs = new Set();
+  if (actual.payments.length !== ref.payments.length || byIndex.size !== ref.payments.length)
+    diffs.add('indices');
+  for (const p of ref.payments) {
+    const other = byIndex.get(p.index);
+    if (!other) {
+      diffs.add('indices');
+      continue;
+    }
+    if (comparableRecipient(other.recipient) !== p.recipient) diffs.add('recipient');
+    if (other.amount !== p.amount) diffs.add('amount');
+    if (actual.exposesMemoBytes !== false) {
+      if (!historical && other.memoBytesHex !== p.memoBytesHex) diffs.add('raw-bytes');
+      if (other.memoPaddedHex !== p.memoPaddedHex) diffs.add('padded-bytes');
+    }
+    if (other.memoText !== p.memoText) diffs.add('text');
+    if (other.memoKind !== null && other.memoKind !== p.memoKind) diffs.add('classification');
+  }
+  return [...diffs];
 }

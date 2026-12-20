@@ -97,7 +97,7 @@ for (const width of [1440, 375]) {
       await expect(panel).toContainText('Allowed format');
       await fits(page);
       if (width === 1440) await shot(page, 'v2-inspector.png');
-      await button(page, 'Multiple recipients').click();
+      await button(page, 'O02 · Multi-Recipient').click();
       await expect(panel).toContainText('✓ Valid');
       await expect(panel).toContainText('Inspection only');
       await expect(panel).toContainText('MULTIPLE_RECIPIENTS');
@@ -729,4 +729,38 @@ test('live Rust ZIP-321 checks indexed bytes and network locally', async ({ page
   await input.fill('zcash:' + vectors.addresses.S + '?amount=1e-5');
   await expect(panel).toContainText('Both rejected');
   await expect(panel).toContainText('ParseError');
+});
+
+test('live oracle loads on demand and compares all three Testnet presets', async ({ page }) => {
+  const wasm = /zip321_oracle_bg.*\.wasm$/;
+  const loads = () => page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(r => /zip321_oracle_bg.*\.wasm$/.test(r.name)).length);
+  expect(await loads()).toBe(0);
+  const errors = [];
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const response = page.waitForResponse(r => wasm.test(r.url()));
+  await button(page, 'ZIP-321 Inspector').click();
+  const asset = await response;
+  expect(asset.status()).toBe(200);
+  expect(new URL(asset.url()).pathname.startsWith(base + 'assets/')).toBe(true);
+  expect(asset.headers()['content-type']).toContain('application/wasm');
+  const oracle = page.getByTestId('oracle');
+  await expect(oracle).toContainText('LIVE RUST zip321 0.11.0 WASM (58 kB)');
+  await button(page, 'O02 · Multi-Recipient (38B Memo)').click();
+  await expect(oracle).toContainText('Payments match · 2 recipients');
+  await expect(page.locator('.recipient').nth(1)).toContainText('38 bytes');
+  await button(page, 'F-06 · 0xFF Arbitrary Bytes').click();
+  await expect(oracle).toContainText('Payments match · 0xFF arbitrary data');
+  await expect(page.getByTestId('zip302')).toContainText('Arbitrary data');
+  await oracle.locator('summary').click();
+  await expect(oracle).toContainText('Memo (Base64URL) · _w');
+  await page.getByLabel('Reference network').selectOption('mainnet');
+  await expect(oracle).toContainText('NetworkMismatch');
+  await page.setViewportSize({ width: 320, height: 900 });
+  await button(page, 'F-17 · Ambiguous Amount=1').click();
+  await expect(oracle).toContainText('testnet · Lab blocked ambiguous key · Rust accepted with amount unset');
+  await expect(page.locator('.inspection')).toContainText('AMBIGUOUS_PARAMETER_CASE');
+  await fits(page);
+  expect(await loads()).toBe(1);
+  expect(errors).toEqual([]);
 });

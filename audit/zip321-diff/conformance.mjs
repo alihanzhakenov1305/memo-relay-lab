@@ -1,10 +1,11 @@
+import fixtures from '../../fixtures/zip321.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isUtf8 } from 'node:buffer';
 import { count, defaultSeed, generate } from './generate.mjs';
 import {
-  comparableRecipient, loadOracle, normalizeRust, runMrl, runShieldedZecCheckout,
+  differences, sdkParsers, loadOracle, normalizeRust, runMrl, runShieldedZecCheckout,
   runZcashZip321, runZlabsZip321,
 } from './parsers.mjs';
 
@@ -16,33 +17,10 @@ const parsers = {
   'zcash-zip321': runZcashZip321,
   'shielded-zec-checkout': runShieldedZecCheckout,
   '@z-labs/zip321': runZlabsZip321,
+  ...sdkParsers,
 };
 
-function differences(ref, actual) {
-  if (actual.exception) return ['exception/' + actual.exception];
-  if (ref.accepted !== actual.accepted) return [ref.accepted ? 'rejected' : 'accepted'];
-  if (!ref.accepted) return [];
-  const byIndex = new Map(actual.payments.map(p => [p.index, p]));
-  const diffs = new Set();
-  if (actual.payments.length !== ref.payments.length || byIndex.size !== ref.payments.length)
-    diffs.add('indices');
-  for (const p of ref.payments) {
-    const other = byIndex.get(p.index);
-    if (!other) {
-      diffs.add('indices');
-      continue;
-    }
-    if (comparableRecipient(other.recipient) !== p.recipient) diffs.add('recipient');
-    if (other.amount !== p.amount) diffs.add('amount');
-    if (other.memoBytesHex !== p.memoBytesHex) diffs.add('raw-bytes');
-    if (other.memoPaddedHex !== p.memoPaddedHex) diffs.add('padded-bytes');
-    if (other.memoText !== p.memoText) diffs.add('text');
-    if (other.memoKind !== null && other.memoKind !== p.memoKind) diffs.add('classification');
-  }
-  return [...diffs];
-}
-
-// Check the JSON boundary independently of all four comparison adapters.
+// Check the JSON boundary independently of all seven comparison adapters.
 function assertWire(uri, rust) {
   assert.equal(rust.accepted, rust.errorKind === null);
   if (!rust.accepted) return assert.equal(rust.payments.length, 0);
@@ -148,14 +126,24 @@ function checkLabDifference(uri, rule, ref, lab, diff) {
   labCounts[rule]++;
 }
 
+const status = Object.fromEntries(['rust-zip321', ...Object.keys(parsers)].map(name =>
+  [name, { returned: 0, statusMatches: 0 }]));
 function evaluate(uri, rule) {
   const rust = oracle(uri);
   assertWire(uri, rust);
   const ref = normalizeRust(rust);
+  if (rule) {
+    status['rust-zip321'].returned += Number(rust.accepted);
+    status['rust-zip321'].statusMatches++;
+  }
   const results = {};
   const differencesByParser = {};
   for (const [name, parse] of Object.entries(parsers)) {
     const result = parse(uri);
+    if (rule) {
+      status[name].returned += Number(result.accepted);
+      status[name].statusMatches += Number(result.accepted === rust.accepted);
+    }
     results[name] = result;
     const diff = differences(ref, result);
     if (diff.length) {
@@ -168,9 +156,50 @@ function evaluate(uri, rule) {
   return { hash, differencesByParser };
 }
 
+// A valid URI can change shape independently of the generated mutation.
+// Attribute single-payment scope to the URI shape, not e.g. to decimal precision.
+function observation(rule, parser, field, uri, minimal) {
+  if (sdkParsers[parser]) {
+    const { S, T } = fixtures.addresses;
+    if (field === 'indices') return ['additional-recipient', 'zcash:' + T + '?address.1=' + S];
+    if (field === 'empty-address' || (field === 'rejected' && uri.startsWith('zcash:?')))
+      return ['query-recipient', 'zcash:?address=' + T];
+    if (field === 'rejected' && rule === 'leading-zeros')
+      return [rule, 'zcash:' + S + '?amount=01'];
+    if (field === 'accepted' && /[?&]memo\.\d+=/.test(uri) && rule !== 'missing-address')
+      return ['unchecked-indexed-memo', 'zcash:' + T + '?address.1=' + S + '&memo.1=A'];
+    if (field === 'accepted' && parser === '@siwz/core' && rule === 'excess-precision')
+      return [rule, 'zcash:' + S + '?amount=0.000000010'];
+  }
+  return [rule, minimal];
+}
+
+function sdkCause(rule, parser) {
+  if (rule === 'query-recipient')
+    return parser === '@siwz/core' ? 'Lead address required' : 'Query recipient returned as empty address';
+  if (rule === 'additional-recipient')
+    return parser === '@siwz/core' ? 'Indexed recipient retained only in unknown' : 'Indexed recipient omitted from payment';
+  if (['address-conflict', 'padded-index', 'zero-index', 'missing-address', 'unchecked-indexed-memo'].includes(rule))
+    return 'Indexed fields not validated';
+  if (rule === 'duplicate-amount')
+    return parser === '@siwz/core' ? 'Last amount wins' : 'First amount wins';
+  if (rule === 'empty-memo') return 'Explicit empty memo indistinguishable from absent';
+  if (rule === 'leading-zeros') return 'Amount regex rejects leading zeroes';
+  if (rule.endsWith('-mixed') && parser === '@siwz/core') return 'Address lowercased before Bech32 validation';
+  if (['excess-precision', 'missing-whole', 'missing-fraction', 'exponent', 'negative-sign', 'positive-sign'].includes(rule))
+    return parser === '@siwz/core' ? 'Amount normalized before validation' : 'Amount string returned without grammar check';
+  if (['standard-plus', 'standard-slash', 'padding', 'invalid-length', 'escaped-memo'].includes(rule))
+    return 'Memo encoding not enforced';
+  if (rule === 'required') return 'Unsupported required flag does not stop parsing';
+}
+
 // Different inputs can expose the same implementation decision. Retain the
 // specific mutation and field within each cause so byte and text never merge.
 function cause({ rule, parser, field }) {
+  if (sdkParsers[parser]) {
+    const specific = sdkCause(rule, parser);
+    if (specific) return specific;
+  }
   if (['zero-index', 'padded-index'].includes(rule)) return 'Index grammar allows initial zero';
   if (['escaped-amount', 'escaped-base64', 'escaped-memo'].includes(rule))
     return 'Percent decoding applied to typed fields';
@@ -208,8 +237,9 @@ for (const { uri, rule, minimal } of generate(seed)) {
   for (const [parser, diffs] of Object.entries(differencesByParser)) {
     totals[parser]++;
     for (const field of diffs) {
-      const key = [rule, parser, field].join('/');
-      if (!groups.has(key)) groups.set(key, { rule, parser, field, hits: 0, uri, minimal });
+      const [trigger, target] = observation(rule, parser, field, uri, minimal);
+      const key = [trigger, parser, field].join('/');
+      if (!groups.has(key)) groups.set(key, { rule: trigger, parser, field, hits: 0, uri, minimal: target });
       const group = groups.get(key);
       group.hits++;
       if (uri.length < group.uri.length) group.uri = uri;
@@ -225,7 +255,7 @@ const labDifferences = {
   byCategory: Object.entries(labCounts).map(([rule, uris]) => ({ rule, uris, explanation: labCategories[rule] })),
 };
 assert.equal(Object.values(labCounts).reduce((sum, n) => sum + n, 0), labDifferences.total);
-console.log({ seed, count, differing, totals });
+console.log({ seed, count, differing, totals, status });
 console.log('Lab differences against Rust, one category per URI');
 for (const { uris, explanation } of labDifferences.byCategory) console.log(uris, explanation);
 
@@ -233,7 +263,10 @@ for (const { uris, explanation } of labDifferences.byCategory) console.log(uris,
 // pair to a fixed point, always retesting the same parser and field live.
 function reduce({ rule, parser, field, minimal, uri }) {
   const reproduces = candidate => differences(normalizeRust(oracle(candidate)), parsers[parser](candidate)).includes(field);
-  if (minimal && minimal.length <= uri.length && reproduces(minimal)) uri = minimal;
+  if (minimal && reproduces(minimal)) uri = minimal;
+  // Retain the invalid parameter and a matching address. Removing either
+  // can manufacture a different reason for a single-payment SDK to return.
+  if (sdkParsers[parser]) return uri;
   const [head, query] = uri.split('?');
   const parts = query === undefined ? [] : query.split('&');
   for (let i = 0; i < parts.length;) {
@@ -255,6 +288,7 @@ for (const group of groups.values()) {
   const { rule, parser, field, hits } = group;
   const uri = reduce(group);
   const first = evaluate(uri);
+  assert.ok(first.differencesByParser[parser]?.includes(field), `Lost ${parser} ${field} during reduction`);
   assert.deepEqual(evaluate(uri), first);
   (byCause[cause(group)] ??= []).push({ rule, parser, field, hits, uri });
 }
@@ -266,14 +300,14 @@ for (const { uri } of generate(seed)) {
 }
 assert.equal(verified, count);
 const report = {
-  seed, count, differing, totals, labDifferences,
+  seed, count, differing, totals, status, labDifferences,
   sha256: createHash('sha256').update(hashes.join('\n')).digest('hex'),
   byCause,
 };
 for (const [name, rows] of Object.entries(byCause)) {
   console.log(name, rows.reduce((n, row) => n + row.hits, 0), [...new Set(rows.map(r => r.parser))].join(', '));
 }
-console.log(verified + '/' + count + ' identical replays, ' + groups.size + ' reduced differences', report.sha256);
+console.log(verified + '/' + count + ' identical replays, ' + groups.size + ' reduced differences across ' + Object.keys(byCause).length + ' causes', report.sha256);
 const file = new URL('./conformance.json', import.meta.url);
 if (seed === defaultSeed) {
   if (process.argv.includes('--write-results')) writeFileSync(file, JSON.stringify(report, null, 2) + '\n');

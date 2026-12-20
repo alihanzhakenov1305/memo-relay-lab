@@ -14,10 +14,24 @@ The browser processes payment data locally. The optional CLI watcher runs separa
 
 ## ZIP-321 verification
 
-- **Live Rust `zip321 0.11.0` WASM oracle · 58.11 kB gzipped.** Open **ZIP-321 Inspector** to compare each recipient index, address, exact zatoshi amount and raw memo with Rust. The module loads from the same origin and runs entirely in the browser. The reference defaults to Testnet and can check Mainnet. The Workbench stays on Testnet.
-- **230/230 exact matches in Node.** The [audit](audit/zip321-diff/) runs the same WASM binary and four JavaScript parsers live. Each result matches its own saved output across 46 fixed URIs. Lab and Rust agree on all 46. Neither runtime needs Cargo.
-- **10,000 deterministic cases.** All five outputs replayed identically for every URI. The [report](audit/zip321-diff/conformance.json) groups 49 minimized parser-specific reproducers under 20 causes. [Findings F-01–F-17](docs/findings.md) distinguish specification issues from compatibility and display choices. [All 931 Lab differences are accounted for](docs/findings.md#why-lab-differs-on-931-uris).
-- **[429 passing automated checks](#6-testing)** across unit, watcher, browser and ZIP-321 regression suites.
+**Live Rust `zip321 0.11.0` WASM · ~58 kB gzipped.** Open **ZIP-321 Inspector** and click **O02** for two payments and a 38-byte memo, **F-06** for binary `0xFF`, or **F-17** for the ambiguous `Amount=1`. The oracle loads on demand and compares Rust with Lab entirely in your browser. Presets use Testnet.
+
+**Eight live parsers in Node.** The [audit](audit/zip321-diff/) uses the same WASM without Cargo. All **368/368** fixed outputs match their saved results, including the original 230. All **10,000** distinct seeded URIs replayed exactly.
+
+| Parser | Status matches / 46 | Any difference / 46 | Status matches / 10,000 | Any difference / 10,000 |
+| --- | ---: | ---: | ---: | ---: |
+| Rust `zip321 0.11.0` | 46 | 0 | 10,000 | 0 |
+| Memo Relay Lab | 46 | 0 | 9,268 | 931 |
+| `zcash-zip321@0.1.1` | 46 | 0 | 9,469 | 732 |
+| `shielded-zec-checkout@887c6fb` | 45 | 3 | 8,271 | 2,127 |
+| `@z-labs/zip321@0.1.1` | 29 | 20 | 6,101 | 5,287 |
+| `@siwz/core@0.3.0` | 34 | 15 | 6,233 | 6,160 |
+| `@cicero-zcash/core@0.1.0` | 23 | 27 | 4,590 | 9,424 |
+| `zcashname-sdk@0.19.0` | 23 | 27 | 4,590 | 9,424 |
+
+Status matches include shared rejections. Any difference counts each URI once against Rust across status, exceptions and comparable payment fields. The last three SDKs expose one payment. A returned object can have an empty address. [F-18–F-22](docs/findings.md#6-eight-parser-ecosystem-audit) separate SDK scope from silent omissions.
+
+[442 automated checks](#6-testing) · [34 causes and 164 reduced observations](audit/zip321-diff/conformance.json) · [All 931 Lab differences explained](docs/findings.md#why-lab-differs-on-931-uris)
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -162,7 +176,7 @@ Under **Judge diagnostics · simulated**, select **Unbound CSV Match** to see wh
 | 0–15 s | In **Workbench**, choose **Demo Pass**. Open **Parsed ZIP-321**, then **Record Run to Matrix**. | **MATCH** for 100000 zatoshi and a 16-byte memo, labelled **SIMULATED**. Never pay a fixture QR. |
 | 15–35 s | Choose **Simulated Mismatch**. Open **Preview Redacted Output**, switch to Markdown and click **Copy GitHub Issue**. | The last character changes from B to X and **MEMO_MISMATCH** appears even though the URI parses. Your clipboard holds the redacted issue; nothing is posted. |
 | 35–50 s | Open **Stress Pack** and choose **Use in live test** on *Decomposed accents*. | The Workbench switches to a live test with that memo and shows its UTF-8 byte count. |
-| 50–70 s | In **ZIP-321 Inspector**, try **Multiple recipients**, then the checksum, 513-byte memo and padding cases. | Both recipient entries, a wallet compatibility warning and a distinct error for each malformed input. |
+| 50–70 s | In **ZIP-321 Inspector**, try **O02 · Multi-Recipient (38B Memo)**, then the checksum, 513-byte memo and padding cases. | Both recipient entries, a wallet compatibility warning and a distinct error for each malformed input. |
 | 70–90 s | Open **Matrix** and download the Markdown table. | Your recorded runs with build, source, verdict and reason. A reload clears the session. |
 
 ### Live Testnet run (macOS, Linux or WSL)
@@ -210,7 +224,7 @@ For the Windows desktop `ZKool 6.40.1+416` read-only SQLite evidence table (512-
 
 > **Public self-test metadata vs. default redacted exports:** The published Testnet self-test coordinates (`0.001 TAZ` / `100000` zatoshi, mined height `4763294`, `vout=1`, and SHA-256 memo hashes) are **intentionally public self-test control metadata** for reproducibility. They are **not** produced by the app’s default redacted export mode, which strips correlatable coordinates (addresses, URI/QR, full txid, amounts, raw memo contents, block/tip heights, and confirmation counts).
 
-The [parser matrix](docs/findings.md#2-cross-parser-compatibility-matrix) compares URI acceptance and decoded memo text.
+The [eight-parser audit](docs/findings.md#6-eight-parser-ecosystem-audit) compares URI acceptance and decoded memo text.
 
 For an imported observation, `CONFIRMED` means the file supplies internally consistent chain metadata labeled `VALIDATING_NODE`. The offline browser cannot authenticate the wallet or node that produced the file, query a node or independently establish finality.
 
@@ -218,7 +232,7 @@ Keep rechecks for one wallet B account in the same Workbench run. A zero-row SQL
 
 ## 6. Testing
 
-**429 automated checks passed** on Windows with Node 24. The total includes 417 checks in `verify` and 12 standalone ZIP-321 regressions. Build, SQL, differential comparisons and optional native Rust tests are reported separately.
+**442 automated checks passed** on Windows with Node 24. The total includes 420 checks in `verify` and 22 standalone ZIP-321 regressions. Build, SQL, differential comparisons and optional native Rust tests are reported separately.
 
 ```sh
 # After npm ci
@@ -226,7 +240,7 @@ npx playwright install chromium
 npm run verify
 
 # Standalone parser checks
-npm --prefix audit/zip321-diff ci
+npm --prefix audit/zip321-diff ci --ignore-scripts
 npm run audit:zip321
 npm run test:zip321
 npm run conformance:zip321
@@ -234,9 +248,9 @@ npm run conformance:zip321
 
 | Command | Scope | Result |
 | --- | --- | ---: |
-| `npm run verify` | Typecheck, production build, unit (375), watcher (7), Chromium (35) and synthetic [ZKool SQL](scripts/zkool-sql/verify.mjs) verification | 417 passed, build and SQL passed |
-| `npm run audit:zip321` | Five live parsers × 46 fixed URIs, every payment by index | 230/230 matched saved outputs |
-| `npm run test:zip321` | Network, memo, index, amount and query regressions | 12 passed |
+| `npm run verify` | Typecheck, production build, unit (377), watcher (7), Chromium (36) and synthetic [ZKool SQL](scripts/zkool-sql/verify.mjs) verification | 420 passed, build and SQL passed |
+| `npm run audit:zip321` | Eight live parsers × 46 fixed URIs, every payment by index | 368/368 matched saved outputs |
+| `npm run test:zip321` | Network, memo, index, amount and query regressions | 22 passed |
 | `npm run conformance:zip321` | Seeded generation, reduction and replay | 10,000/10,000 reproduced |
 
 [CI](.github/workflows/ci.yml) runs the verification steps on Node 24 and 26. The three ZIP-321 commands run separately from CI and `verify`. The [audit guide](audit/zip321-diff/) also documents three optional native Rust checks for F-15–F-17.

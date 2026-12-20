@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { checkPolicy, inspect, presets } from './inspector';
+import { checkPolicy, inspect, oraclePresets, presets } from './inspector';
 import { guardInput, guardJson, BLOCKED, watcherCommand } from './guard';
 import { visible, memoDiff } from './diff';
 import { githubIssue, matrixRow, matrixMarkdown } from './exports';
@@ -17,22 +17,23 @@ function orchard(address: string) {
   return address;
 }
 describe('protocol vs policy', () => {
-  const outcomes = [
-    null,
-    'MULTIPLE_RECIPIENTS',
-    'INVALID_ADDRESS',
-    'MEMO_TOO_LONG',
-    'TRANSPARENT_MEMO',
-    'UNKNOWN_REQUIRED_PARAMETER',
-    'DUPLICATE_PARAMETER',
-    'INVALID_MEMO_BASE64URL',
-  ];
-  it.each(presets.map(([name, uri], index) => ({ name, uri, index })))('$name', ({ uri, index }) => {
+  const outcomes = {
+    'Orchard-only Testnet': [null, null],
+    'O02 · Multi-Recipient (38B Memo)': [null, 'MULTIPLE_RECIPIENTS'],
+    'F-06 · 0xFF Arbitrary Bytes': [null, 'INVALID_MEMO_UTF8'],
+    'F-17 · Ambiguous Amount=1': ['AMBIGUOUS_PARAMETER_CASE', 'INVALID_REQUEST'],
+    'Bad address checksum': ['INVALID_ADDRESS', 'INVALID_REQUEST'],
+    '513-byte memo': ['MEMO_TOO_LONG', 'INVALID_REQUEST'],
+    'Transparent with memo': ['TRANSPARENT_MEMO', 'INVALID_REQUEST'],
+    'Unknown required field': ['UNKNOWN_REQUIRED_PARAMETER', 'INVALID_REQUEST'],
+    'Duplicate parameter': ['DUPLICATE_PARAMETER', 'INVALID_REQUEST'],
+    'Base64URL padding': ['INVALID_MEMO_BASE64URL', 'INVALID_REQUEST'],
+  };
+  it.each([...oraclePresets, ...presets])('%s', (name, uri) => {
     const result = inspect(uri, validate, orchard);
-    expect(result.error).toBe(index < 2 ? null : outcomes[index]);
-    expect(result.policy).toBe(index < 2 ? outcomes[index] : 'INVALID_REQUEST');
-    if (!index) expect(result.payments[0].amount).toBe(100000n);
-    if (index === 1) expect(result.payments).toHaveLength(2);
+    expect([result.error, result.policy]).toEqual(outcomes[name]);
+    if (name === 'Orchard-only Testnet') expect(result.payments[0].amount).toBe(100000n);
+    if (name.startsWith('O02')) expect(result.payments).toHaveLength(2);
   });
   it.each([
     ['', 'POSITIVE_AMOUNT_REQUIRED'],

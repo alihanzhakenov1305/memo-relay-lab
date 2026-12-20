@@ -12,6 +12,7 @@ type Reference = {
     amountZatoshi: string | null;
     memoEncoded: string | null;
     utf8Valid: boolean | null;
+    zip302Kind: string | null;
   }[];
 };
 
@@ -19,18 +20,32 @@ type Inspection = ReturnType<typeof inspect>;
 
 function comparison(ref: Reference, lab: Inspection) {
   if (!ref.accepted) return lab.error ? 'Both rejected' : 'Rust rejected';
-  if (lab.error) return 'Only Rust accepted';
+  if (lab.error) {
+    if (lab.error === 'AMBIGUOUS_PARAMETER_CASE' && ref.payments.length === 1 && ref.payments[0].amountZatoshi === null)
+      return 'Lab blocked ambiguous key · Rust accepted with amount unset';
+    return 'Only Rust accepted';
+  }
   const equal = lab.payments.length === ref.payments.length && ref.payments.every((p, i) => {
     const local = lab.payments[i];
     return p.index === Number(lab.parameterIndices[i]) && p.address === local.address &&
       p.amountZatoshi === (local.amount?.toString() ?? null) &&
       p.memoEncoded === (local.memo ? encodeMemo(local.memo) : null);
   });
-  return equal ? 'Payments match' : 'Payments differ';
+  if (!equal) return 'Payments differ';
+  const count = ref.payments.length;
+  if (count > 1) return 'Payments match · ' + count + ' recipients';
+  if (ref.payments[0]?.zip302Kind === 'ARBITRARY') return 'Payments match · 0xFF arbitrary data';
+  return 'Payments match';
 }
 
-export function OracleCheck({ uri, lab }: { uri: string; lab: Inspection }) {
-  const [network, setNetwork] = useState<'testnet' | 'mainnet'>('testnet');
+type Network = 'testnet' | 'mainnet';
+
+export function OracleCheck({ uri, lab, network, setNetwork }: {
+  uri: string;
+  lab: Inspection;
+  network: Network;
+  setNetwork: (value: Network) => void;
+}) {
   const [status, setStatus] = useState('Loading…');
   useEffect(() => {
     void init().then(() => setStatus('ready'), () => setStatus('Unavailable'));
@@ -47,7 +62,10 @@ export function OracleCheck({ uri, lab }: { uri: string; lab: Inspection }) {
   return (
     <details className="oracle-check" data-testid="oracle">
       <summary>
-        Rust ZIP-321 · {network} · {ref ? comparison(ref, lab) : status === 'ready' ? 'Unavailable' : status}
+        {ref && <span className="oracle-badge">LIVE RUST zip321 0.11.0 WASM (58 kB)</span>}
+        <span className="oracle-result" aria-live="polite">
+          {network} · {ref ? comparison(ref, lab) : status === 'ready' ? 'Unavailable' : status}
+        </span>
       </summary>
       <label className="field">
         Reference network
@@ -56,7 +74,7 @@ export function OracleCheck({ uri, lab }: { uri: string; lab: Inspection }) {
           <option value="mainnet">Mainnet</option>
         </select>
       </label>
-      <p className="field-note">zip321 0.11.0 checks each index, address, amount and raw memo locally.
+      <p className="field-note">Compare indices, addresses, amounts and raw memos locally. The 58 kB size is gzipped.
         The network choice applies only to this reference.</p>
       {ref?.errorKind && <p className="field-note">{ref.errorKind}</p>}
       {ref?.payments.map((p) => (

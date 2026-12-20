@@ -1,6 +1,6 @@
 # Differential ZIP-321 & ZIP-302 Parser Audit
 
-**Current results.** Lab agrees with Rust on all 46 fixed vectors. See the [live WASM follow-up](#5-live-wasm-conformance-follow-up) for the 10,000 generated URIs, the [931 Lab differences](#why-lab-differs-on-931-uris) and F-11 through F-17.
+**Current results.** Lab agrees with Rust on all 46 fixed vectors. The [eight-parser audit](#6-eight-parser-ecosystem-audit) covers 10,000 generated URIs and F-18 through F-22. The [931 Lab differences](#why-lab-differs-on-931-uris) are unchanged. Sections 1–3 preserve the original baseline.
 
 **Historical baseline.** Memo Relay Lab agreed with Rust on 45 of 46 URIs. The lab rejected one valid uppercase Testnet Unified Address (F-10). On all 22 URIs both accepted, padded memo bytes and decoded text matched.
 
@@ -100,20 +100,20 @@ All five preserve the four bytes of `memo=77u_QQ` (`efbbbf41`). **This is a text
 
 ## 4. Reproducibility
 
-A self-contained harness is checked in under [`audit/zip321-diff/`](../audit/zip321-diff/) (root `package.json` runtime dependencies are untouched), with the full 46-URI × 5-implementation output committed in [`audit/zip321-diff/results.json`](../audit/zip321-diff/results.json):
+A self-contained harness is checked in under [`audit/zip321-diff/`](../audit/zip321-diff/) (root `package.json` runtime dependencies are untouched), with the full 46-URI × 8-implementation output committed in [`audit/zip321-diff/results.json`](../audit/zip321-diff/results.json):
 
 ```sh
 npm ci
-npm --prefix audit/zip321-diff ci
+npm --prefix audit/zip321-diff ci --ignore-scripts
 npm run audit:zip321
 npm run test:zip321
 npm run conformance:zip321
 ```
 
-The default audit uses [live Rust WASM](../wasm/zip321-oracle/) with no Cargo dependency at runtime. To explicitly use cached Rust output, run `npm run audit:zip321 -- --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
+The default audit uses [live Rust WASM](../wasm/zip321-oracle/) with no Cargo dependency at runtime. To explicitly use cached Rust output, run `npm run audit:zip321 -- --js-only` (compares the 7 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
 
 - **Vectors:** [`audit/zip321-diff/vectors.json`](../audit/zip321-diff/vectors.json) (13 official, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups = 46 URIs).
-- **Isolated JS pins:** [`audit/zip321-diff/package.json`](../audit/zip321-diff/package.json) + `package-lock.json` (`zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1`), plus vendored dependency-free `shielded-zec-checkout@887c6fb` under [`audit/zip321-diff/vendor/shielded-zec-checkout/`](../audit/zip321-diff/vendor/shielded-zec-checkout/).
+- **Isolated JS pins:** [`audit/zip321-diff/package.json`](../audit/zip321-diff/package.json) + `package-lock.json` (`zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1` and the [three single-payment SDKs](#6-eight-parser-ecosystem-audit)), plus vendored dependency-free `shielded-zec-checkout@887c6fb` under [`audit/zip321-diff/vendor/shielded-zec-checkout/`](../audit/zip321-diff/vendor/shielded-zec-checkout/).
 - **Isolated Rust harness:** [`audit/zip321-diff/rust-harness/`](../audit/zip321-diff/rust-harness/) (`Cargo.toml`, `Cargo.lock`, `src/main.rs`) pinning `zip321 = "0.11.0"` and `zcash_protocol = "0.12.1"`.
 
 For reference, the historical manual reconstruction steps were:
@@ -165,7 +165,7 @@ JS
 
 ## 5. Live WASM conformance follow-up
 
-The [seeded run](../audit/zip321-diff/conformance.json) uses `zip321 0.11.0` compiled for `wasm32-unknown-unknown`. All 10,000 distinct Testnet URIs and their five live parser outputs reproduced exactly on a second pass. The comparison found 5,688 URIs with at least one difference. The [runner](../audit/zip321-diff/conformance.mjs) reduced these to 49 parser-specific examples across 20 causes, including previously known behavior. The corpus deliberately overrepresents edge cases. These counts say nothing about frequency in wallet traffic.
+The original five-parser run at `fff36fc` used `zip321 0.11.0` compiled for `wasm32-unknown-unknown`. All 10,000 distinct Testnet URIs and their five live parser outputs reproduced exactly on a second pass. The comparison found 5,688 URIs with at least one difference. The [runner](../audit/zip321-diff/conformance.mjs) reduced these to 49 parser-specific examples across 20 causes, including previously known behavior. The corpus deliberately overrepresents edge cases. These counts say nothing about frequency in wallet traffic.
 
 | Parser | URIs differing from Rust on any measured field |
 | --- | ---: |
@@ -234,3 +234,44 @@ For `zcash:S?Amount=1`, native Rust preserves `("Amount", "1")` in `other_params
 - **Unused bits.** Checkout and `@z-labs/zip321` decode both `memo=QR` and `memo=QQ` as hex `41`. Rust accepts only the canonical second spelling. [RFC 4648 §3.5](https://www.rfc-editor.org/rfc/rfc4648#section-3.5) gives decoders discretion over nonzero unused bits.
 
 All five parsers converted `0.1`, `0.29` and `19.99999999` to exactly 10,000,000, 29,000,000 and 1,999,999,999 zatoshi. The suite observed no rounding errors, recipient substitutions or raw memo byte changes in jointly accepted payments.
+
+## 6. Eight-parser ecosystem audit
+
+The [fixed matrix](../audit/zip321-diff/results.json) adds three published, single-payment npm APIs to the original five parsers. All 368 results match their snapshots, including the 230 results from `fff36fc`. The [full comparison table](../README.md#zip-321-verification) counts each URI once per parser. Rust accepted 23 of 46 fixed requests and 4,590 of 10,000 generated requests.
+
+The [seeded report](../audit/zip321-diff/conformance.json) records 9,600 generated URIs with at least one difference. All 10,000 inputs and eight outputs per input replayed identically. Its 34 causes cover 164 parser, rule and field combinations with 46 distinct reduced URIs. Multiple observations may describe one URI. These counts include unsupported payment shapes, text presentation and parser policy. They measure a deliberately adversarial corpus, not rates of wallet errors.
+
+**How to read the SDK results.** The [adapters](../audit/zip321-diff/parsers.mjs) call the public exports below. A return counts as success for the status comparison, even if the address is empty. No wallet, signing flow or separate SDK validation step was exercised. We compare typed fields as returned and keep the original object in `sdkFields`. An absent raw memo API leaves byte preservation unscored.
+
+| Probe | SIWZ `@siwz/core@0.3.0` · `parseZip321` | Cicero `@cicero-zcash/core@0.1.0` · `parseZip321Uri` | `zcashname-sdk@0.19.0` · `parseZip321Uri` |
+| --- | --- | --- | --- |
+| O02 · two query recipients, 38-byte memo at index 1 | Throws `INVALID_ADDRESS` | Empty address, `123.456`, no second payment or memo, retains `rawUri` | Empty address, `123.456`, no second payment or memo |
+| F-06 · `memo=_w` (hex `ff`) | `U+FFFD` text only | `U+FFFD` text and original URI | `U+FFFD` text and `memoRaw="_w"` |
+| F-11 · `amount=21000001` and `amount=21000000.00000001` | Returns both literal strings | Returns both literal strings | Returns both literal strings |
+| F-17 · `Amount=1` | No typed amount, `unknown.Amount="1"` | No typed amount, retains `rawUri` | Empty amount string |
+
+Rust preserves `ff` as arbitrary data without display text and rejects both amounts above the ceiling. All three new APIs leave the mixed-case amount unspecified, as Rust does. Lowercase `amount=1` yields 100,000,000 zatoshi in all three. The [F-17 ambiguity](#f-17--amount-omitted-from-the-payment-despite-successful-parsing) still applies.
+
+Use the literal [fixture addresses](../fixtures/zip321.json) for `S` (Sapling), `T` (transparent) and `U` (Unified). The [regressions](../audit/zip321-diff/regression.test.mjs) exercise the examples below.
+
+### F-18 · Indexed payments can disappear from a single-payment result
+
+**Scope limit.** O02 has an empty path and identifies both recipients in the query. Rust returns 123.456 and 0.789 ZEC. SIWZ explicitly rejects that input. Cicero and ZcashName return an object without a usable address. Across 1,548 Rust-accepted query-only cases, the same distinction held.
+
+**Silent omission.** For `zcash:S?amount=1&address.1=T&amount.1=2`, Rust returns two indexed payments. Each new SDK returns a usable first address and 1 ZEC with no second typed payment. SIWZ retains the indexed pair in `unknown`. Cicero preserves it only in the original URI. ZcashName omits it from the returned object entirely. A caller using only the typed payment would miss 2 ZEC destined for T. The generated suite counted 2,052 such index differences each for Cicero and ZcashName and 2,007 for SIWZ. A single-payment client should detect [indexed payments](../fixtures/upstream/zip-0321.rst#L141-L169) before using these fields.
+
+### F-19 · Duplicate amounts select opposite values
+
+`zcash:S?amount=1&amount=99` violates [parameter uniqueness per index](../fixtures/upstream/zip-0321.rst#L160-L169). Rust rejects it with `DuplicateParameter`. SIWZ keeps the last amount (99 ZEC), while Cicero and ZcashName keep the first (1 ZEC). Validating only the extracted amount cannot resolve this conflict.
+
+### F-20 · Unrecognized required extension does not stop extraction
+
+[ZIP-321 forward compatibility](../fixtures/upstream/zip-0321.rst#L425-L438) requires rejection of a URI with an unknown required variable. Rust rejects `zcash:S?req-x=1`. All three SDKs return S. SIWZ exposes `req-x` in `unknown`. Cicero retains the input string and ZcashName omits the flag. None of the three calls signals that the request must be rejected.
+
+### F-21 · Amount normalization changes which strings pass
+
+The [amount grammar](../fixtures/upstream/zip-0321.rst#L281-L299) permits leading whole-number zeros and requires one to eight digits after a decimal point when present. SIWZ rejects `zcash:S?amount=01`, which Rust parses as 1 ZEC. SIWZ trims the fraction before checking precision, returning `1` for `1.` and `0.00000001` for `0.000000010`. A literal `+1` also becomes `1` after query decoding and trimming. Rust rejects all three original spellings. Cicero and ZcashName also expose non-decimal input such as `1e-5` verbatim. Check the original spelling before converting to zatoshis.
+
+### F-22 · Lowercasing hides mixed-case addresses
+
+Uppercase just the first letter of `S` or `U` in `zcash:S` or `zcash:U`. SIWZ lowercases before checking Bech32 or Bech32m, so both mixed-case inputs pass. Rust rejects both. SIWZ rejects the separate altered-checksum controls. [ZIP-321 recommends address validation](../fixtures/upstream/zip-0321.rst#L171-L176), and the [Bech32 case rule](https://zips.z.cash/zip-0173) distinguishes all-uppercase input from mixed case. This is a case-handling difference in the validation path.

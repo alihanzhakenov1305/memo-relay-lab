@@ -1,7 +1,7 @@
 import { OracleCheck } from './OracleCheck';
 import { useMemo, useState } from 'react';
 import { requireOrchardTestnet, validZipAddress, receiverSummary } from './address';
-import { inspect, presets } from './inspector';
+import { inspect, oraclePresets, presets } from './inspector';
 import { memoToText, type Payment, type Zip321Warning } from './zip321';
 import { visible } from './diff';
 import { classifyMemo, MEMO_KIND_LABEL } from './zip302';
@@ -89,6 +89,17 @@ function Recipient({ p, index, param }: { p: Payment; index: number; param: stri
 }
 export function Inspector({ active }: { active: boolean }) {
   const [uri, setUri] = useState<string>(presets[0][1]);
+  const [network, setNetwork] = useState<'testnet' | 'mainnet'>('testnet');
+  function sampleButton([name, value]: readonly [string, string]) {
+    return (
+      <button key={name} className="choice" aria-pressed={value === uri} onClick={() => {
+        setNetwork('testnet');
+        setUri(value);
+      }}>
+        {name}
+      </button>
+    );
+  }
   const result = useMemo(() => uri && inspect(uri, validZipAddress, requireOrchardTestnet), [uri]);
   const batch = result && result.policy === 'MULTIPLE_RECIPIENTS';
   const issue = result && !batch && (result.error ?? result.policy);
@@ -96,22 +107,24 @@ export function Inspector({ active }: { active: boolean }) {
     <>
       <section className="intro">
         <div className="eyebrow">
-          <span /> READ-ONLY / WASM
+          READ-ONLY · LOCAL
         </div>
         <h1>ZIP-321 inspector</h1>
-        <p>Paste a payment URI or try a simulated case. Inspection leaves the current run untouched.</p>
+        <p>Compare a sample or paste a URI. Your Workbench run stays unchanged.</p>
       </section>
       <div className="inspector panel">
+        <nav className="oracle-presets" aria-label="Live comparisons">
+          <div className="micro">LIVE COMPARISONS</div>
+          {oraclePresets.map(sampleButton)}
+        </nav>
         <nav aria-label="Simulated cases">
           <div className="micro">SIMULATED CASES</div>
-          {presets.map(([name, value], i) => (
-            <button key={name} className="choice" aria-pressed={value === uri} onClick={() => setUri(value)}>
-              <span className="mono">0{i + 1}</span>
-              {name}
-            </button>
-          ))}
+          {presets.map(sampleButton)}
         </nav>
         <div className="inspection">
+          {active && result && (
+            <OracleCheck uri={uri} lab={result} network={network} setNetwork={setNetwork} />
+          )}
           <label className="field">
             ZIP-321 URI
             <textarea
@@ -128,13 +141,15 @@ export function Inspector({ active }: { active: boolean }) {
             <>
               <div className="checks" aria-live="polite">
                 <div>
-                  <strong>ZIP-321 supported subset</strong>
+                  <strong>Lab · ZIP-321 supported subset</strong>
                   <span className={result.error ? 'error' : 'address-ok'}>
                     {result.error === 'UNSUPPORTED_ASSET'
                       ? 'Unsupported'
-                      : result.error
-                        ? 'Invalid'
-                        : '✓ Valid'}
+                      : result.error === 'AMBIGUOUS_PARAMETER_CASE'
+                        ? 'Ambiguous key'
+                        : result.error
+                          ? 'Invalid'
+                          : '✓ Valid'}
                   </span>
                 </div>
                 <div>
@@ -142,7 +157,6 @@ export function Inspector({ active }: { active: boolean }) {
                   <span>{batch ? 'Inspection only' : result.policy ? 'Blocked' : '✓ Allowed format'}</span>
                 </div>
               </div>
-              {active && <OracleCheck uri={uri} lab={result} />}
               {result.warnings.map((w) => (
                 <p key={w} className="compatibility-note" role="status">
                   <code>{w}</code> {warningText[w]}

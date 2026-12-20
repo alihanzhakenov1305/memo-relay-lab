@@ -3,9 +3,14 @@ import { parseZip321, memoToText, Zip321Error, type AddressValidator, type Payme
 import { guardInput } from './guard';
 
 const sample = vectors.derived[0].uri;
+export const oraclePresets = [
+  ['O02 · Multi-Recipient (38B Memo)', vectors.official[1].uri],
+  ['F-06 · 0xFF Arbitrary Bytes', 'zcash:' + vectors.addresses.U + '?amount=0.0001&memo=_w'],
+  ['F-17 · Ambiguous Amount=1', 'zcash:' + vectors.addresses.S + '?Amount=1'],
+] as const;
+
 export const presets = [
   ['Orchard-only Testnet', sample],
-  ['Multiple recipients', vectors.official[1].uri],
   ['Bad address checksum', sample.replace('kjh8?', 'kjhx?')],
   ['513-byte memo', vectors.derived[6].uri],
   ['Transparent with memo', vectors.derived[7].uri],

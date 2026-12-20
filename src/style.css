@@ -1195,7 +1195,15 @@ mark {
 /* ZIP-321 inspector */
 .inspector {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 312px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.inspector .oracle-presets {
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 16px;
+}
+.inspection {
+  grid-area: 1 / 2 / 3 / 3;
 }
 .inspector nav {
   padding: 24px 16px;
@@ -1220,11 +1228,6 @@ mark {
   background: var(--well);
   box-shadow: none;
   font-weight: 600;
-}
-.inspector .choice span {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--subtle);
 }
 .inspection,
 .log {
@@ -1264,13 +1267,51 @@ mark {
 .inspection > .field-note:last-child {
   margin-top: 18px;
 }
+.oracle-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 650;
+}
+.oracle-result {
+  display: block;
+  font-weight: 550;
+}
 .oracle-check {
-  margin-top: 12px;
+  margin-bottom: 16px;
   padding: 14px 16px;
   background: var(--well);
   border-radius: var(--radius-md);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.oracle-check summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px 14px;
+}
+.oracle-check summary::after {
+  grid-column: 3;
+  grid-row: 1;
+}
+@media (max-width: 1040px) {
+  .oracle-check summary {
+    grid-template-columns: 1fr auto;
+  }
+  .oracle-check summary::after {
+    grid-column: 2;
+  }
+  .oracle-badge {
+    justify-self: start;
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .oracle-result {
+    grid-column: 1 / -1;
+  }
 }
 .oracle-check[open] summary {
   margin-bottom: 14px;
@@ -1563,6 +1604,13 @@ footer span:first-child {
   .verdict-body,
   .inspector {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .inspection {
+    grid-area: 2 / 1;
+  }
+  .inspector .oracle-presets {
+    grid-template-columns: 1fr;
+    padding-block: 14px;
   }
   .inspector nav {
     display: grid;

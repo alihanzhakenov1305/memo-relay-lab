@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  runMrl, runZcashZip321, runZlabsZip321, runShieldedZecCheckout, comparableRecipient,
+  runMrl, runZcashZip321, runZlabsZip321, runShieldedZecCheckout, differences, sdkMetadata, sdkParsers,
   zcashZip321Pkg, zlabsZip321Pkg, SZC_COMMIT, loadOracle, normalizeRust,
 } from './parsers.mjs';
 
@@ -38,13 +38,14 @@ const rustMeta = { version: '0.11.0', zcashProtocolVersion: '0.12.1', zcashAddre
 if (jsOnly) assert.ok(baseline, '--js-only requires committed results.json');
 const parseRust = jsOnly ? null : await loadOracle();
 
-const PARSERS = [
+const ORIGINAL = [
   'rust-zip321',
   'zcash-zip321',
   'memo-relay-lab',
   'shielded-zec-checkout',
   '@z-labs/zip321',
 ];
+const PARSERS = [...ORIGINAL, ...Object.keys(sdkParsers)];
 
 const cases = vectors.cases.map((c) => {
   const rustResult = parseRust ? normalizeRust(parseRust(c.uri), true) : baseById.get(c.id).parsers['rust-zip321'];
@@ -66,58 +67,19 @@ const cases = vectors.cases.map((c) => {
       'memo-relay-lab': labResult,
       'shielded-zec-checkout': runShieldedZecCheckout(c.uri),
       '@z-labs/zip321': runZlabsZip321(c.uri),
+      ...Object.fromEntries(Object.entries(sdkParsers).map(([name, parse]) => [name, parse(c.uri)])),
     },
   };
 });
 
-/** Compare every payment by normalized numeric index. */
-function compareAllPayments(actual, expected) {
-  const aList = actual.payments ?? [];
-  const eList = expected.payments ?? [];
-  const diffs = [];
-  if (aList.length !== eList.length) {
-    diffs.push(`count:${aList.length}!=${eList.length}`);
-    return { textDiff: true, byteDiff: true, amountDiff: true, addrDiff: true, diffs };
-  }
-  const byIdx = new Map(aList.map((p) => [p.index, p]));
-  let textDiff = false;
-  let byteDiff = false;
-  let amountDiff = false;
-  let addrDiff = false;
-  for (const ep of eList) {
-    const ap = byIdx.get(ep.index);
-    if (!ap) {
-      diffs.push(`idx${ep.index}:missing`);
-      textDiff = true;
-      byteDiff = true;
-      amountDiff = true;
-      addrDiff = true;
-      continue;
-    }
-    if (comparableRecipient(ap.recipient) !== comparableRecipient(ep.recipient)) {
-      addrDiff = true;
-      diffs.push(`idx${ep.index}:recipient`);
-    }
-    if (ap.amount !== ep.amount) {
-      amountDiff = true;
-      diffs.push(`idx${ep.index}:amount`);
-    }
-    if (ap.memoPaddedHex !== ep.memoPaddedHex) {
-      byteDiff = true;
-      diffs.push(`idx${ep.index}:memoBytes`);
-    }
-    if (ap.memoText !== ep.memoText) {
-      textDiff = true;
-      diffs.push(`idx${ep.index}:memoText`);
-    }
-  }
-  return { textDiff, byteDiff, amountDiff, addrDiff, diffs };
-}
+// Fixed Rust snapshots use the native harness's trimmed memo representation.
+const compareAllPayments = (actual, expected) => differences(expected, actual, true);
 
 // Summary computation across ALL payments by index.
 const summary = {};
 const multiPaymentDiffs = [];
 for (const name of PARSERS) {
+  let different = 0;
   let accepted = 0;
   let rejected = 0;
   let agreeRust = 0;
@@ -134,19 +96,20 @@ for (const name of PARSERS) {
     else rejected++;
     if (r.accepted === ru.accepted) agreeRust++;
     else acceptDiff++;
+    const diffs = compareAllPayments(r, ru);
+    if (diffs.length) different++;
     if (r.accepted && ru.accepted) {
       bothAccepted++;
-      const cmp = compareAllPayments(r, ru);
-      if (cmp.addrDiff) addrDiff++;
-      if (cmp.textDiff) textDiff++;
-      if (cmp.byteDiff) byteDiff++;
-      if (cmp.amountDiff) amountDiff++;
-      if ((ru.payments?.length ?? 0) > 1 && cmp.diffs.length > 0) {
-        multiPaymentDiffs.push(`${c.id}/${name}: ${cmp.diffs.join(', ')}`);
+      if (diffs.some(d => ['recipient', 'indices', 'empty-address'].includes(d))) addrDiff++;
+      if (diffs.includes('text')) textDiff++;
+      if (diffs.includes('padded-bytes')) byteDiff++;
+      if (diffs.includes('amount')) amountDiff++;
+      if ((ru.payments?.length ?? 0) > 1 && diffs.length > 0) {
+        multiPaymentDiffs.push(`${c.id}/${name}: ${diffs.join(', ')}`);
       }
     }
   }
-  summary[name] = { accepted, rejected, agreeRust, acceptDiff, bothAccepted, addrDiff, amountDiff, byteDiff, textDiff };
+  summary[name] = { different, accepted, rejected, agreeRust, acceptDiff, bothAccepted, addrDiff, amountDiff, byteDiff, textDiff };
 }
 
 // Findings verification (F-01 through F-10)
@@ -247,7 +210,7 @@ const findingsCheck = [
     verify: (byId) => {
       const mrl = byId.get('EDGE-UA-UPPER').parsers['memo-relay-lab'];
       const ru = byId.get('EDGE-UA-UPPER').parsers['rust-zip321'];
-      return mrl.accepted && ru.accepted && compareAllPayments(mrl, ru).diffs.length === 0;
+      return mrl.accepted && ru.accepted && compareAllPayments(mrl, ru).length === 0;
     },
   },
 ];
@@ -260,26 +223,38 @@ assert.ok(o02, 'Missing O02 vector');
 const o02Rust = o02.parsers['rust-zip321'];
 const o02Idx1Rust = o02Rust.payments.find((p) => p.index === 1);
 assert.ok(o02Idx1Rust && o02Idx1Rust.memoText, 'Expected memo on O02 payment index 1');
-for (const name of PARSERS) {
-  const cmp = compareAllPayments(o02.parsers[name], o02Rust);
-  assert.equal(cmp.diffs.length, 0, `O02 multi-payment mismatch for ${name}: ${cmp.diffs.join(', ')}`);
+for (const name of ORIGINAL) {
+  const diffs = compareAllPayments(o02.parsers[name], o02Rust);
+  assert.equal(diffs.length, 0, `O02 multi-payment mismatch for ${name}: ${diffs.join(', ')}`);
 }
 
+assert.equal(o02Idx1Rust.memoLen, 38);
+assert.match(o02.parsers['@siwz/core'].error, /INVALID_ADDRESS/);
+for (const name of ['@cicero-zcash/core', 'zcashname-sdk']) {
+  const result = o02.parsers[name];
+  assert.equal(result.sdkFields.address, '');
+  assert.equal(result.amount, '12345600000');
+  assert.equal(result.displayText, null);
+}
+for (const name of Object.keys(sdkParsers))
+  assert.equal(byId.get('EDGE-NON-UTF8').parsers[name].displayText, '\uFFFD');
+
 // Print matrix
-console.log(`ZIP-321 / ZIP-302 Differential Audit (46 URIs x 5 implementations, all payments by index)`);
+console.log('For single-payment SDKs, Accept means a result was returned, even with an empty address.');
+console.log(`ZIP-321 / ZIP-302 Differential Audit (46 URIs x 8 implementations, all payments by index)`);
 console.log(`Rust mode: ${rustMode} | Node: ${process.version}`);
 console.log('');
 console.log(
   'Parser'.padEnd(24) +
     'Accept'.padStart(8) +
     'Reject'.padStart(8) +
-    'Agree/46'.padStart(10) +
+    'Status/46'.padStart(10) + 'AnyDiff'.padStart(10) +
     'AccDiff'.padStart(9) +
     'AddrDiff'.padStart(10) +
     'ByteDiff'.padStart(10) +
     'TextDiff'.padStart(12),
 );
-console.log('-'.repeat(91));
+console.log('-'.repeat(101));
 for (const name of PARSERS) {
   const s = summary[name];
   console.log(
@@ -287,17 +262,19 @@ for (const name of PARSERS) {
       String(s.accepted).padStart(8) +
       String(s.rejected).padStart(8) +
       `${s.agreeRust} / 46`.padStart(10) +
+      String(s.different).padStart(10) +
       String(s.acceptDiff).padStart(9) +
       String(s.addrDiff).padStart(10) +
-      String(s.byteDiff).padStart(10) +
+      (sdkMetadata[name] && name !== 'zcashname-sdk' ? 'n/a' : String(s.byteDiff)).padStart(10) +
       `${s.textDiff} / ${s.bothAccepted}`.padStart(12),
   );
 }
 
 console.log('');
 console.log(
-  `Multi-payment check (O02 idx 0 & idx 1): ALL 5 AGREE on count, recipient, amount, 512B padded memo bytes & text (idx 1 len=${o02Idx1Rust.memoLen}B)`,
+  `Multi-payment check (O02 idx 0 & idx 1): original five agree on count, recipient, amount, 512B padded memo bytes & text (idx 1 len=${o02Idx1Rust.memoLen}B)`,
 );
+console.log('O02: SIWZ throws INVALID_ADDRESS. Cicero and ZcashName return an empty address and only the unsuffixed amount.');
 if (multiPaymentDiffs.length > 0) {
   console.log('Multi-payment diffs:', multiPaymentDiffs);
 }
@@ -314,10 +291,10 @@ for (const f of findingsCheck) {
 
 const out = {
   metadata: {
-    schemaVersion: 2,
+    schemaVersion: 3,
     counts: vectors.metadata.counts,
     zip321FixtureSha256: vectors.metadata.zip321FixtureSha256,
-    comparisonScope: 'All payments compared by normalized numeric index (count, recipient, amount, 512B padded memo bytes, display text).',
+    comparisonScope: 'Status means returned vs threw. Any difference includes status and comparable indexed fields. Raw memo bytes unavailable for SIWZ and Cicero.',
     baselineNote:
       'In the baseline memo-relay-lab@2.2.0 audit (docs/findings.md), Lab agreed on 45/46 (rejecting F-10 EDGE-UA-UPPER). Live Memo Relay Lab now resolves F-10 and agrees on 46/46.',
     historicalBaseline: {
@@ -332,6 +309,7 @@ const out = {
       },
       'shielded-zec-checkout': { commit: SZC_COMMIT, entry: 'vendor/shielded-zec-checkout/zip321.js' },
       '@z-labs/zip321': { version: zlabsZip321Pkg.version },
+      ...sdkMetadata,
     },
     summary,
   },
@@ -345,6 +323,7 @@ assert.equal(summary['memo-relay-lab'].addrDiff, 0, 'Expected zero recipient dif
 assert.equal(summary['memo-relay-lab'].amountDiff, 0, 'Expected zero amount diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].byteDiff, 0, 'Expected zero padded-byte diffs between memo-relay-lab and rust-zip321');
 assert.equal(summary['memo-relay-lab'].textDiff, 0, 'Expected zero text diffs between memo-relay-lab and rust-zip321');
+assert.equal(summary['memo-relay-lab'].different, 0);
 assert.ok(allFindingsOk, 'One or more F-01–F-10 assertions drifted');
 
 if (writeResults) {
@@ -361,5 +340,7 @@ if (writeResults) {
       );
     }
   }
-  console.log('\nAll 46 vectors x 5 implementations (all payments by index) match committed results.json.');
+  assert.deepEqual(summary, baseline.metadata.summary);
+  assert.deepEqual(out.metadata.parsers, baseline.metadata.parsers);
+  console.log('\nAll 46 vectors x 8 implementations (all payments by index) match committed results.json.');
 }
