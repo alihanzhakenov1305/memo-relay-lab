@@ -129,6 +129,7 @@ export function parseZip321(uri: string, validator: AddressValidator) {
     const amount = group.get('amount'), memo = group.get('memo');
     const label = group.get('label'), message = group.get('message');
     if (amount !== undefined) payment.amount = parseAmount(amount);
+    if (address.isTransparent && payment.amount === 0n) return reject('ZERO_TRANSPARENT_AMOUNT');
     if (memo !== undefined) {
       if (address.isTransparent) return reject('TRANSPARENT_MEMO');
       payment.memo = decodeMemo(memo);
@@ -143,6 +144,7 @@ export function parseZip321(uri: string, validator: AddressValidator) {
 
 export function generateZip321(payment: Payment, validator: AddressValidator): string {
   const address = checkedAddress(payment.address, validator);
+  if (address.isTransparent && payment.amount === 0n) return reject('ZERO_TRANSPARENT_AMOUNT');
   const params: string[] = [];
   if (payment.amount !== undefined) params.push('amount=' + formatAmount(payment.amount));
   if (payment.memo !== undefined) {

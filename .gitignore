@@ -17,3 +17,4 @@ identity.txt
 ops-private/
 audit/zip321-diff/node_modules/
 audit/zip321-diff/rust-harness/target/
+wasm/zip321-oracle/target/

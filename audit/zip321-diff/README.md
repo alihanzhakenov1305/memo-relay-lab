@@ -1,30 +1,31 @@
-# Differential ZIP-321 & ZIP-302 Parser Audit Harness
+# ZIP-321 and ZIP-302 differential audit
 
-Self-contained harness reproducing the 46-URI × 5-implementation comparison documented in [`docs/findings.md`](../../docs/findings.md). Root `package.json` runtime dependencies are untouched.
-
-## Layout
-
-- `vectors.json` — All 46 URIs (13 official ZIP-321, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups) with expected acceptance and `F-01`–`F-10` tags.
-- `package.json` / `package-lock.json` — Isolated npm pins for `zcash-zip321@0.1.1` and `@z-labs/zip321@0.1.1`.
-- `vendor/shielded-zec-checkout/` — Dependency-free `src/zip321.js` vendored verbatim from commit `887c6fb2441801351d3709fdcc6206e2fac9a06d` (MIT; see `LICENSE` and `SOURCE.md`).
-- `rust-harness/` — Isolated Cargo crate (`Cargo.toml`, `Cargo.lock`, `src/main.rs`) pinning `zip321 = "0.11.0"` and `zcash_protocol = "0.12.1"`.
-- `results.json` — Committed full per-case matrix (46 vectors × 5 implementations).
-- `run.mjs` — Executes the live `memo-relay-lab` parser, the 3 pinned JS parsers, and `rust-zip321 0.11.0`, verifies `F-01`–`F-10`, confirms current `memo-relay-lab` achieves `46 / 46` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and fails non-zero on any drift from `results.json`.
-
-## Reproduce
-
-From the repository root:
+Use Node 24 or newer at the repository root.
 
 ```sh
 npm ci
 npm --prefix audit/zip321-diff ci
 npm run audit:zip321
+npm run test:zip321
+npm run conformance:zip321
 ```
 
-Without a Rust toolchain (uses the committed `rust-zip321` column from `results.json`):
+All three commands use the shipped [Rust WASM module](../../wasm/zip321-oracle/) without Cargo, WSL or network access at runtime. The browser's ZIP-321 Inspector loads the same binary from the Vite build. The audit packages remain isolated from the browser and from the root verification pipeline.
 
-```sh
-npm run audit:zip321 -- --js-only
-```
+## Fixed vectors
 
-Note: `npm run audit:zip321` is standalone and is **not** part of `npm run verify` or CI.
+[run.mjs](run.mjs) compares every indexed payment in [46 vectors](vectors.json) to [results.json](results.json), including the historical native Rust column. It checks F-01 through F-10, the two payments in O02 and the Lab's 46/46 agreement. The optional `-- --js-only` flag explicitly reuses cached Rust results for this command only.
+
+[parsers.mjs](parsers.mjs) shares the live Lab adapters, `zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1` and [vendored Checkout](vendor/shielded-zec-checkout/SOURCE.md) at `887c6fb`. The native [rust-harness](rust-harness/) remains available for historical reproduction. Only the fixed-vector comparison trims trailing zero bytes in the Rust column to match its original schema.
+
+## Generated comparisons
+
+[generate.mjs](generate.mjs) uses xorshift32 with default seed `0x3210302`. Each round combines specific mutations with seeded byte payloads, decimal strings, recipient placement, sparse indices, extra payments and parameter permutations. A set enforces 10,000 distinct Testnet URIs. The first round includes simple representatives of each rule.
+
+[conformance.mjs](conformance.mjs) independently checks Rust's JSON fields against the input, then compares acceptance, exceptions, payment indices, normalized addresses, integer amounts, raw and padded memo bytes, display text and explicit classifications where available. The comparison preserves missing versus empty memos. The runner groups observations by cause and records each parser, mutation and differing field. It tries the simplest structured input, removes redundant query pairs and retests each reduction live. Reductions preserve the targeted feature, such as a matching recipient for a padded index. They are local minima within those transformations.
+
+The runner regenerates and replays the entire corpus and checks a digest for each URI and its five outputs. The default seed also checks [conformance.json](conformance.json) for drift in counts, reduced cases and the aggregate digest. Known differences are expected. A successful run verifies reproducibility. See [findings](../../docs/findings.md) for the distinction between reference behavior and specification requirements.
+
+- Explore a different seed with `npm run conformance:zip321 -- --seed=42`. This checks repeatability without comparing to the default snapshot.
+- After reviewing intentional changes, refresh the default snapshot with `npm run conformance:zip321 -- --write-results`.
+- [regression.test.mjs](regression.test.mjs) pins individual results, including network mismatches and exact memo and amount values.

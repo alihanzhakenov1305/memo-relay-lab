@@ -15,6 +15,8 @@
     "test:watcher": "node --test scripts/local-watcher.test.mjs",
     "test:zkool-sql": "node scripts/zkool-sql/verify.mjs",
     "audit:zip321": "node audit/zip321-diff/run.mjs",
+    "test:zip321": "node --test audit/zip321-diff/regression.test.mjs",
+    "conformance:zip321": "node audit/zip321-diff/conformance.mjs",
     "test:e2e": "playwright test",
     "screenshots": "node scripts/update-screenshots.mjs",
     "verify": "npm run build && npm test && npm run test:watcher && npm run test:zkool-sql && npm run test:e2e"

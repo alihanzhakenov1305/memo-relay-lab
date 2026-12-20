@@ -1,6 +1,8 @@
 # Differential ZIP-321 & ZIP-302 Parser Audit
 
-**Memo Relay Lab agreed with Rust on 45 of 46 URIs.** The lab rejected one valid uppercase Testnet Unified Address (F-10). On all 22 URIs both accepted, padded memo bytes and decoded text matched.
+**Current results.** Lab agrees with Rust on all 46 fixed vectors. See the [live WASM follow-up](#5-live-wasm-conformance-follow-up) for the 10,000 generated URIs and F-11 through F-17.
+
+**Historical baseline.** Memo Relay Lab agreed with Rust on 45 of 46 URIs. The lab rejected one valid uppercase Testnet Unified Address (F-10). On all 22 URIs both accepted, padded memo bytes and decoded text matched.
 
 **Other differences.** `zcash-zip321` matched Rust on acceptance and text. Checkout rejected an arbitrary-data memo that `@z-labs/zip321` decoded as `U+FFFD` (F-06–F-07). `@z-labs/zip321` accepted 17 additional URIs (F-01–F-05). Both Checkout and `@z-labs/zip321` dropped a leading BOM and retained trailing NULs in text (F-08–F-09).
 
@@ -104,9 +106,11 @@ A self-contained harness is checked in under [`audit/zip321-diff/`](../audit/zip
 npm ci
 npm --prefix audit/zip321-diff ci
 npm run audit:zip321
+npm run test:zip321
+npm run conformance:zip321
 ```
 
-Without a Rust toolchain, run `npm run audit:zip321 -- --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
+The default audit uses [live Rust WASM](../wasm/zip321-oracle/) with no Cargo dependency at runtime. To explicitly use cached Rust output, run `npm run audit:zip321 -- --js-only` (compares the 4 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
 
 - **Vectors:** [`audit/zip321-diff/vectors.json`](../audit/zip321-diff/vectors.json) (13 official, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups = 46 URIs).
 - **Isolated JS pins:** [`audit/zip321-diff/package.json`](../audit/zip321-diff/package.json) + `package-lock.json` (`zcash-zip321@0.1.1`, `@z-labs/zip321@0.1.1`), plus vendored dependency-free `shielded-zec-checkout@887c6fb` under [`audit/zip321-diff/vendor/shielded-zec-checkout/`](../audit/zip321-diff/vendor/shielded-zec-checkout/).
@@ -158,3 +162,36 @@ for (const m of ['YQ==', '_w', '77u_QQ', 'QQAA']) {
 }
 JS
 ```
+
+## 5. Live WASM conformance follow-up
+
+The [seeded run](../audit/zip321-diff/conformance.json) uses `zip321 0.11.0` compiled for `wasm32-unknown-unknown`. All 10,000 distinct Testnet URIs and their five live parser outputs reproduced exactly on a second pass. The comparison found 5,688 URIs with at least one difference. The [runner](../audit/zip321-diff/conformance.mjs) reduced these to 49 parser-specific examples across 20 causes, including previously known behavior. The corpus deliberately overrepresents edge cases. These counts say nothing about frequency in wallet traffic.
+
+| Parser | URIs differing from Rust on any measured field |
+| --- | ---: |
+| Lab | 931 |
+| `zcash-zip321` | 732 |
+| Checkout | 2,127 |
+| `@z-labs/zip321` | 5,287 |
+
+Use the [public fixtures](../fixtures/zip321.json) for `S` (Sapling) and `T` (transparent). Substitute the address strings literally. The [regression tests](../audit/zip321-diff/regression.test.mjs) include executable reproductions. The [ZIP-321 grammar and semantics](https://zips.z.cash/zip-0321#uri-syntax) determine which behaviors conflict with the specification. The Rust library supplies a comparison point and has its own limitations.
+
+### New specification findings
+
+| ID | Reduced input | Affected implementation and cause | Observed effect |
+| --- | --- | --- | --- |
+| F-11 | `zcash:S?amount=21000001` | `@z-labs/zip321` checks decimal syntax without enforcing the [maximum ZEC amount](https://zips.z.cash/zip-0321#zec-transfer-amount). | Also accepts `21000000.00000001`, one zatoshi over the limit. The conversion itself is exact. |
+| F-12 | `zcash:?amount.01=1&address.1=T` | `@z-labs/zip321` accepts a zero-prefixed suffix, then converts it to a number. | Associates an invalid `.01` amount with recipient 1. It also interprets `amount.0` as unsuffixed. |
+| F-13 | `zcash:S?amount=%31` or `zcash:S?memo=%51Q` | `@z-labs/zip321` calls `decodeURIComponent` on every value before checking its type. | Accepts 100,000,000 zatoshi or memo byte `41`. Percent escapes are permitted in descriptive fields but excluded from these two productions. |
+| F-14 | `zcash:S?memo=+w`, `memo=/w` or `memo=A` | `@z-labs/zip321` catches Base64URL decoder failures and keeps the request. | Accepts standard alphabet symbols or an impossible one-character encoding. This extends F-01 beyond padding. |
+| F-15 | `zcash:S?label=%` | Rust accepts a bare percent sign as literal text. The grammar requires a complete percent escape. | Lab, Checkout and `zcash-zip321` reject. `@z-labs/zip321` throws a native `URIError` from `decodeURIComponent` in all 199 malformed-escape cases. |
+| F-16 | `zcash:S?x` or `zcash:S?&` | Rust requires an equals sign and a nonempty parameter name. | Rejects permitted optional flags and empty components. `@z-labs/zip321` also rejects the flag and Checkout rejects the empty components. |
+| F-17 | `zcash:S?Amount=1` | Rust, Checkout and `@z-labs/zip321` match lowercase keys only. [ABNF literal strings are case-insensitive](https://www.rfc-editor.org/rfc/rfc5234#section-2.3). | Those three accept with an unspecified amount. `zcash-zip321` reads 100,000,000 zatoshi. Lab deliberately blocks the ambiguity with `AMBIGUOUS_PARAMETER_CASE`. |
+
+### Additional reference and display differences
+
+- **Transparent zero.** `zcash:T?amount=0` produced `ZeroValuedTransparentOutput` in Rust. Lab previously accepted this input. This branch rejects an explicit zero for transparent recipients in both parsing and generation. Checkout and `@z-labs/zip321` still accept it. This is a payment constraint enforced by the reference, separate from the decimal grammar. An unspecified amount and a shielded zero remain allowed.
+- **Memo display.** With `zcash:S?memo=9g`, Rust returns raw hex `f6`, false UTF-8 status and ZIP-302 `EMPTY`. Checkout requires UTF-8 and rejects the URI. `@z-labs/zip321` displays a replacement character. Similar behavior occurs for `9Q` (private-use marker), `9gE` (reserved) and `wA` (invalid UTF-8). Lab labels `0xF5` as private use where Rust reports a future format. No bytes changed.
+- **Unused bits.** Checkout and `@z-labs/zip321` decode both `memo=QR` and `memo=QQ` as hex `41`. Rust accepts only the canonical second spelling. [RFC 4648 §3.5](https://www.rfc-editor.org/rfc/rfc4648#section-3.5) gives decoders discretion over nonzero unused bits.
+
+All five parsers converted `0.1`, `0.29` and `19.99999999` to exactly 10,000,000, 29,000,000 and 1,999,999,999 zatoshi. The suite observed no rounding errors, recipient substitutions or raw memo byte changes in jointly accepted payments. Lab's 931 differences comprise 201 ambiguous amount keys, 200 optional flags, 132 empty query components, 199 malformed escapes and 199 private-use classifications.

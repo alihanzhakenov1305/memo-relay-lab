@@ -711,3 +711,22 @@ for (const width of [1440, 320]) {
     await fits(page);
   });
 }
+
+test('live Rust ZIP-321 checks indexed bytes and network locally', async ({ page }) => {
+  const response = page.waitForResponse(r => /zip321_oracle_bg.*\.wasm$/.test(r.url()));
+  await button(page, 'ZIP-321 Inspector').click();
+  expect((await response).ok()).toBe(true);
+  const panel = page.getByTestId('oracle');
+  await expect(panel.locator('summary')).toContainText('Payments match');
+  await panel.locator('summary').click();
+  const input = page.locator('.inspection textarea');
+  await input.fill('zcash:?address.7=' + vectors.addresses.S + '&amount.7=0.29&memo.7=_wA');
+  await expect(panel).toContainText('#7 · 29000000 zatoshi · Invalid UTF-8');
+  await expect(panel).toContainText('Memo (Base64URL) · _wA');
+  await expect(panel.locator('summary')).toContainText('Payments match');
+  await page.getByLabel('Reference network').selectOption('mainnet');
+  await expect(panel).toContainText('NetworkMismatch');
+  await input.fill('zcash:' + vectors.addresses.S + '?amount=1e-5');
+  await expect(panel).toContainText('Both rejected');
+  await expect(panel).toContainText('ParseError');
+});

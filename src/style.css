@@ -1264,6 +1264,17 @@ mark {
 .inspection > .field-note:last-child {
   margin-top: 18px;
 }
+.oracle-check {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--well);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.oracle-check[open] summary {
+  margin-bottom: 14px;
+}
 .compatibility-note {
   margin-top: 12px;
   padding: 14px 16px;

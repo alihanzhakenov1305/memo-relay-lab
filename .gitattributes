@@ -1,2 +1,4 @@
 fixtures/upstream/zip-0321.rst -text
 *.png binary
+*.wasm binary
+wasm/zip321-oracle/build.sh text eol=lf

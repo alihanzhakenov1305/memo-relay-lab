@@ -103,6 +103,13 @@ describe('precision and exact grammar', () => {
   it.each([['.5'], ['1.'], ['+1'], ['-0'], ['1e-8'], ['1,000'], ['1\n'], ['1.000000000']])('rejects amount %j', (s) => {
     expect(() => parseAmount(s)).toThrow('INVALID_AMOUNT');
   });
+  it('distinguishes zero transparent outputs from shielded zero and unspecified amounts', () => {
+    rejects('zcash:' + T + '?amount=0', 'ZERO_TRANSPARENT_AMOUNT');
+    rejects('zcash:' + U + '?address.8=' + T + '&amount.8=00.000', 'ZERO_TRANSPARENT_AMOUNT');
+    expect(() => generateZip321({ address: T, amount: 0n }, validate)).toThrow('ZERO_TRANSPARENT_AMOUNT');
+    expect(parse(generateZip321({ address: T }, validate))).toEqual([{ address: T }]);
+    expect(parse(generateZip321({ address: S, amount: 0n }, validate))).toEqual([{ address: S, amount: 0n }]);
+  });
   it('uses exact endpoints and leading decimal zeros', () => {
     expect(parseAmount('0000000.00000001')).toBe(1n);
     expect(parseAmount('20999999.99999999')).toBe(2_099_999_999_999_999n);

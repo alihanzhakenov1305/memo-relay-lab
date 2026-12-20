@@ -1,0 +1,397 @@
+{
+  "seed": 52495106,
+  "count": 10000,
+  "differing": 5688,
+  "totals": {
+    "memo-relay-lab": 931,
+    "zcash-zip321": 732,
+    "shielded-zec-checkout": 2127,
+    "@z-labs/zip321": 5287
+  },
+  "sha256": "df2a2c3bd282a65f51134ae25c1c711809a44fa930fff1195ce71ce2d58f8a76",
+  "byCause": {
+    "Missing 21 million ZEC ceiling": [
+      {
+        "rule": "over-limit",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=21000001"
+      }
+    ],
+    "Zero amount allowed on transparent outputs": [
+      {
+        "rule": "zero-transparent",
+        "parser": "shielded-zec-checkout",
+        "field": "accepted",
+        "hits": 150,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
+      },
+      {
+        "rule": "zero-transparent",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 150,
+        "uri": "zcash:tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU?amount=0"
+      }
+    ],
+    "Percent decoding applied to typed fields": [
+      {
+        "rule": "escaped-amount",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=%31"
+      },
+      {
+        "rule": "escaped-memo",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%3D"
+      },
+      {
+        "rule": "escaped-base64",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 197,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=%51Q"
+      }
+    ],
+    "Case-sensitive vs folded payment keys": [
+      {
+        "rule": "parameter-case",
+        "parser": "memo-relay-lab",
+        "field": "rejected",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?Amount=1"
+      },
+      {
+        "rule": "parameter-case",
+        "parser": "zcash-zip321",
+        "field": "amount",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?Amount=1"
+      }
+    ],
+    "Index grammar allows initial zero": [
+      {
+        "rule": "zero-index",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount.0=1"
+      },
+      {
+        "rule": "padded-index",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:?amount.01=1&address.1=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"
+      }
+    ],
+    "Unpaired indexed parameters": [
+      {
+        "rule": "missing-address",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo.1="
+      }
+    ],
+    "Unknown required parameter treated as optional": [
+      {
+        "rule": "required",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 201,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?req-x="
+      }
+    ],
+    "Rust requires equals on optional parameters": [
+      {
+        "rule": "optional-flag",
+        "parser": "memo-relay-lab",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      },
+      {
+        "rule": "optional-flag",
+        "parser": "zcash-zip321",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      },
+      {
+        "rule": "optional-flag",
+        "parser": "shielded-zec-checkout",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?x"
+      }
+    ],
+    "Rust rejects empty query components": [
+      {
+        "rule": "empty-pair",
+        "parser": "memo-relay-lab",
+        "field": "accepted",
+        "hits": 132,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      },
+      {
+        "rule": "empty-pair",
+        "parser": "zcash-zip321",
+        "field": "accepted",
+        "hits": 132,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      },
+      {
+        "rule": "empty-pair",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 132,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?&"
+      }
+    ],
+    "Rust leaves malformed percent escapes literal": [
+      {
+        "rule": "bad-escape",
+        "parser": "memo-relay-lab",
+        "field": "rejected",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?label=%"
+      },
+      {
+        "rule": "bad-escape",
+        "parser": "zcash-zip321",
+        "field": "rejected",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?label=%"
+      },
+      {
+        "rule": "bad-escape",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?label=%"
+      }
+    ],
+    "Uncaught decodeURIComponent error": [
+      {
+        "rule": "bad-escape",
+        "parser": "@z-labs/zip321",
+        "field": "exception/URIError",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?label=%"
+      }
+    ],
+    "Memo decode failure swallowed": [
+      {
+        "rule": "padding",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=YQ=="
+      },
+      {
+        "rule": "standard-plus",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 198,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=+w"
+      },
+      {
+        "rule": "standard-slash",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=/w"
+      },
+      {
+        "rule": "invalid-length",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 192,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=A"
+      }
+    ],
+    "Unused Base64URL bits ignored": [
+      {
+        "rule": "nonzero-pad-bits",
+        "parser": "shielded-zec-checkout",
+        "field": "accepted",
+        "hits": 190,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
+      },
+      {
+        "rule": "nonzero-pad-bits",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 190,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QR"
+      }
+    ],
+    "Missing memo length bound": [
+      {
+        "rule": "oversize",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+      }
+    ],
+    "Fatal UTF-8 decoding required": [
+      {
+        "rule": "arbitrary",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 198,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
+      },
+      {
+        "rule": "private-use",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      },
+      {
+        "rule": "reserved",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
+      },
+      {
+        "rule": "empty-marker",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 194,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
+      },
+      {
+        "rule": "invalid-utf8",
+        "parser": "shielded-zec-checkout",
+        "field": "rejected",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
+      }
+    ],
+    "Lossy UTF-8 decoding": [
+      {
+        "rule": "arbitrary",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 198,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=_w"
+      },
+      {
+        "rule": "private-use",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      },
+      {
+        "rule": "reserved",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9gE"
+      },
+      {
+        "rule": "empty-marker",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 194,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9g"
+      },
+      {
+        "rule": "invalid-utf8",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=wA"
+      }
+    ],
+    "Private-use vs reserved ZIP-302 marker": [
+      {
+        "rule": "private-use",
+        "parser": "memo-relay-lab",
+        "field": "classification",
+        "hits": 199,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=9Q"
+      }
+    ],
+    "Text includes trailing padding": [
+      {
+        "rule": "trailing-nul",
+        "parser": "shielded-zec-checkout",
+        "field": "text",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
+      },
+      {
+        "rule": "trailing-nul",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 200,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=AA"
+      }
+    ],
+    "BOM stripped during text decoding": [
+      {
+        "rule": "bom",
+        "parser": "shielded-zec-checkout",
+        "field": "text",
+        "hits": 198,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      },
+      {
+        "rule": "bom",
+        "parser": "@z-labs/zip321",
+        "field": "text",
+        "hits": 198,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?memo=77u_"
+      }
+    ],
+    "Address validation omitted": [
+      {
+        "rule": "unified-mixed",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 186,
+        "uri": "zcash:Utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjh8"
+      },
+      {
+        "rule": "unified-checksum",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 124,
+        "uri": "zcash:utest1jha9q2fwxjug08svdhza6jgmvvfdqyujqes80kj2gpmjsytcltjsslzpjj5gy8z2958yhdlqn4568jeu5d9fec6yme4rh3g4lqvvkjhq"
+      },
+      {
+        "rule": "sapling-mixed",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 175,
+        "uri": "zcash:Ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"
+      },
+      {
+        "rule": "sapling-checksum",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 142,
+        "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kep"
+      },
+      {
+        "rule": "long-address",
+        "parser": "@z-labs/zip321",
+        "field": "accepted",
+        "hits": 8,
+        "uri": "zcash:utest1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+      }
+    ]
+  }
+}

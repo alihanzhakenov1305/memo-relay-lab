@@ -313,7 +313,7 @@ export function App() {
           </div>
         )}
         <div hidden={page !== 'ZIP-321 Inspector'}>
-          <Inspector />
+          <Inspector active={page === 'ZIP-321 Inspector'} />
         </div>
         {page === 'Stress Pack' && <StressPack use={loadStressMemo} />}
         {page === 'Matrix' && (

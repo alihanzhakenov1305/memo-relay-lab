@@ -1,3 +1,4 @@
+import { OracleCheck } from './OracleCheck';
 import { useMemo, useState } from 'react';
 import { requireOrchardTestnet, validZipAddress, receiverSummary } from './address';
 import { inspect, presets } from './inspector';
@@ -8,6 +9,7 @@ import { classifyMemo, MEMO_KIND_LABEL } from './zip302';
 const hints: Record<string, string> = {
   INVALID_ADDRESS: 'WASM could not validate the address or checksum.',
   MEMO_TOO_LONG: 'Decoded memo exceeds the 512-byte limit.',
+  ZERO_TRANSPARENT_AMOUNT: 'A transparent payment cannot specify a zero amount.',
   TRANSPARENT_MEMO: 'A transparent address cannot receive a shielded memo.',
   UNKNOWN_REQUIRED_PARAMETER: 'An unrecognized req- field invalidates the request.',
   DUPLICATE_PARAMETER: 'Each parameter may appear once per recipient index.',
@@ -85,7 +87,7 @@ function Recipient({ p, index, param }: { p: Payment; index: number; param: stri
     </section>
   );
 }
-export function Inspector() {
+export function Inspector({ active }: { active: boolean }) {
   const [uri, setUri] = useState<string>(presets[0][1]);
   const result = useMemo(() => uri && inspect(uri, validZipAddress, requireOrchardTestnet), [uri]);
   const batch = result && result.policy === 'MULTIPLE_RECIPIENTS';
@@ -140,6 +142,7 @@ export function Inspector() {
                   <span>{batch ? 'Inspection only' : result.policy ? 'Blocked' : '✓ Allowed format'}</span>
                 </div>
               </div>
+              {active && <OracleCheck uri={uri} lab={result} />}
               {result.warnings.map((w) => (
                 <p key={w} className="compatibility-note" role="status">
                   <code>{w}</code> {warningText[w]}
