@@ -29,9 +29,14 @@ The browser processes payment data locally. The optional CLI watcher runs separa
 | `@cicero-zcash/core@0.1.0` | 23 | 27 | 4,590 | 9,424 |
 | `zcashname-sdk@0.19.0` | 23 | 27 | 4,590 | 9,424 |
 
-Status matches include shared rejections. Any difference counts each URI once against Rust across status, exceptions and comparable payment fields. The last three SDKs expose one payment. A returned object can have an empty address. [F-18–F-22](docs/findings.md#6-eight-parser-ecosystem-audit) separate SDK scope from silent omissions.
+> **Lab vs. `rust-zip321 0.11.0`** — [931 differences](docs/findings.md#why-lab-differs-on-931-uris) = 732 documented acceptance differences (F-15/F-16/F-17) + 199 classification-only distinctions for `0xF5`. We found **0 unintended Lab bugs** and **0 field diffs** on jointly accepted payments.\
+> **SDK scope** — `@siwz/core`, `@cicero-zcash/core` and `zcashname-sdk` expose single-payment JS APIs. Their counts combine single-payment limits with [silent field or recipient drops](docs/findings.md#6-eight-parser-ecosystem-audit). The audit did not test full wallet apps.
 
-[442 automated checks](#6-testing) · [34 causes and 164 reduced observations](audit/zip321-diff/conformance.json) · [All 931 Lab differences explained](docs/findings.md#why-lab-differs-on-931-uris)
+Status matches include shared rejections. Any difference counts each URI once against Rust across status, exceptions and comparable payment fields. A returned object can have an empty address.
+
+[442 automated checks](#6-testing) · [34 causes and 164 reduced observations](audit/zip321-diff/conformance.json) · [Oracle build and path check](wasm/zip321-oracle/)
+
+Our compiled `zip321_oracle` WASM is byte-reproducible. [check-paths.py](wasm/zip321-oracle/check-paths.py) scans only that binary and found **0 host paths**. The third-party `@elemental-zcash/zaddr_wasm_parser` npm package ships its own upstream WASM.
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -123,6 +128,9 @@ Each redacted JSON report uses a fresh salt for its SHA-256 fingerprints. This p
 ## 4. Installation
 
 You need **Node.js 24 or newer** (the repository pins 24.24.0 in `.node-version`) and npm. No wallet, account or coins are needed to try the lab.
+
+**Quickstart checks.** To match CI, install the `sqlite3` CLI for the 377th unit test and Playwright Chromium (`npx playwright install chromium`) for browser E2E.\
+On Node 24, `npm ci` for the standalone audit may warn `EBADENGINE` for `@cicero-zcash/core`’s transitive dependency `@zucchinifi/dapp-sdk@0.3.0`. The warning is harmless here. The audit passes locally on both CI versions (Node 24 and 26).
 
 **macOS**
 
@@ -272,11 +280,10 @@ The watcher integration test uses a temporary SQLite database. It runs locally w
 - **Outside the page's control.** Shell history, the system clipboard, downloaded files, screenshots, browser extensions and compromised devices. Wallet endpoints may see connection metadata.
 - **Dependencies.** Address decoding uses the older `@elemental-zcash/zaddr_wasm_parser` 0.2.0. The receiver list includes only types recognized by this decoder. An unrecognized receiver can be absent from that list.
 
-## 8. Demo
+## 8. Demo & Submission
 
-The walkthrough video (up to three minutes) will be linked in the buildz.cash submission and Telegram post during Build Weekend (December 19–20).
+Watch the demo video submitted with our buildz.cash entry or [try the live demo on GitHub Pages](https://alihanzhakenov1305.github.io/memo-relay-lab/).
 
-- **Live demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) (GitHub Pages static `dist/`, client-side processing with same-origin assets)
 - **Screenshots:** [Simulated mismatch](screenshots/v2-mismatch.png) · [Simulated match](screenshots/v2-match.png) · [ZIP-321 inspector](screenshots/v2-inspector.png) · [Stress pack](screenshots/v2-stress-pack.png)
 
 ### Attribution

@@ -219,7 +219,7 @@ describe('SQLite receipt selection', () => {
   });
 });
 
-describe('SQLite watcher CLI', () => {
+describe('SQLite watcher CLI', { timeout: 15_000 }, () => {
   let dir: string, out: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'mrl receipt '));

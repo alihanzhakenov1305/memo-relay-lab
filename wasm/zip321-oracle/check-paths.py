@@ -1,4 +1,6 @@
-"""Check all bytes of the shipped oracle, including Rust panic strings."""
+"""Scan our compiled zip321_oracle WASM, including Rust panic strings.
+
+The zaddr_wasm_parser npm package ships its own upstream WASM outside this check."""
 import os
 from pathlib import Path
 import re
@@ -19,9 +21,9 @@ if os.environ.get("CARGO_HOME"):
     paths.append(Path(os.environ["CARGO_HOME"]).resolve())
 for path in paths:
     if len(path.parts) > 1 and os.fsencode(path) in data:
-        sys.exit("Build host directory in WASM")
+        sys.exit(f"Build host directory in {binary.name}")
 if re.search(rb"(?i)([a-z]:[\\/]|/(home|root|users|mnt|tmp|private|var|opt|usr|build|runner|rustc)/|[.]cargo[/\\]|registry[/\\]src|/cargo/registry/)", data):
-    sys.exit("Unexpected path in WASM")
+    sys.exit(f"Unexpected path in {binary.name}")
 if sys.argv[1:] == ["--normalize-stdlib"]:
     binary.write_bytes(data)
-print("Path check passed")
+print(f"{binary.name}: 0 host paths detected")

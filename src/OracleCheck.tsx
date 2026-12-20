@@ -62,7 +62,7 @@ export function OracleCheck({ uri, lab, network, setNetwork }: {
   return (
     <details className="oracle-check" data-testid="oracle">
       <summary>
-        {ref && <span className="oracle-badge">LIVE RUST zip321 0.11.0 WASM (58 kB)</span>}
+        {ref && <span className="oracle-badge">LIVE RUST zip321 0.11.0 WASM (58 kB gzip)</span>}
         <span className="oracle-result" aria-live="polite">
           {network} · {ref ? comparison(ref, lab) : status === 'ready' ? 'Unavailable' : status}
         </span>

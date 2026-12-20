@@ -745,7 +745,7 @@ test('live oracle loads on demand and compares all three Testnet presets', async
   expect(new URL(asset.url()).pathname.startsWith(base + 'assets/')).toBe(true);
   expect(asset.headers()['content-type']).toContain('application/wasm');
   const oracle = page.getByTestId('oracle');
-  await expect(oracle).toContainText('LIVE RUST zip321 0.11.0 WASM (58 kB)');
+  await expect(oracle).toContainText('LIVE RUST zip321 0.11.0 WASM (58 kB gzip)');
   await button(page, 'O02 · Multi-Recipient (38B Memo)').click();
   await expect(oracle).toContainText('Payments match · 2 recipients');
   await expect(page.locator('.recipient').nth(1)).toContainText('38 bytes');

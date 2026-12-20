@@ -110,6 +110,8 @@ npm run test:zip321
 npm run conformance:zip321
 ```
 
+Our [`zip321_oracle` WASM build](../wasm/zip321-oracle/) reproduced byte-for-byte in two clean directories. [check-paths.py](../wasm/zip321-oracle/check-paths.py) found **0 host paths** in `zip321_oracle_bg.wasm`. Both results apply only to that binary. The third-party `@elemental-zcash/zaddr_wasm_parser` npm package supplies its own upstream WASM for address validation.
+
 The default audit uses [live Rust WASM](../wasm/zip321-oracle/) with no Cargo dependency at runtime. To explicitly use cached Rust output, run `npm run audit:zip321 -- --js-only` (compares the 7 JS parsers live against the committed `rust-zip321` column). The runner compares **every payment by index** (including multi-recipient vector `O02`, payment index `1`), verifies that live `memo-relay-lab` achieves `46 / 46` agreement with `rust-zip321 0.11.0` (with `F-10` resolved vs the historical `2.2.0` `45 / 46` baseline), and confirms `F-01`–`F-09` match `results.json` case-for-case.
 
 - **Vectors:** [`audit/zip321-diff/vectors.json`](../audit/zip321-diff/vectors.json) (13 official, 10 derived, 9 Stress Pack, 14 adversarial in 10 groups = 46 URIs).
