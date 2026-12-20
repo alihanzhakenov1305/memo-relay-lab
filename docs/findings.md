@@ -1,6 +1,6 @@
 # Differential ZIP-321 & ZIP-302 Parser Audit
 
-**Current results.** Lab agrees with Rust on all 46 fixed vectors. See the [live WASM follow-up](#5-live-wasm-conformance-follow-up) for the 10,000 generated URIs and F-11 through F-17.
+**Current results.** Lab agrees with Rust on all 46 fixed vectors. See the [live WASM follow-up](#5-live-wasm-conformance-follow-up) for the 10,000 generated URIs, the [931 Lab differences](#why-lab-differs-on-931-uris) and F-11 through F-17.
 
 **Historical baseline.** Memo Relay Lab agreed with Rust on 45 of 46 URIs. The lab rejected one valid uppercase Testnet Unified Address (F-10). On all 22 URIs both accepted, padded memo bytes and decoded text matched.
 
@@ -176,7 +176,24 @@ The [seeded run](../audit/zip321-diff/conformance.json) uses `zip321 0.11.0` com
 
 Use the [public fixtures](../fixtures/zip321.json) for `S` (Sapling) and `T` (transparent). Substitute the address strings literally. The [regression tests](../audit/zip321-diff/regression.test.mjs) include executable reproductions. The [ZIP-321 grammar and semantics](https://zips.z.cash/zip-0321#uri-syntax) determine which behaviors conflict with the specification. The Rust library supplies a comparison point and has its own limitations.
 
-### New specification findings
+### Why Lab differs on 931 URIs
+
+**732 acceptance differences and 199 classification-only differences.** Each URI appears in one row. The review found no unintended Lab behavior in these cases. On jointly accepted requests, the two parsers agreed on all measured indices, normalized addresses, amounts, raw and padded memo bytes and display text.
+
+| Category | URIs | Lab | Rust `zip321 0.11.0` | Control that restores agreement |
+| --- | ---: | --- | --- | --- |
+| F-15 · malformed percent escape | 199 | Rejects with `INVALID_QUERY_ENCODING` | Accepts | Encode the literal percent as `%25` |
+| F-16 · optional key without value | 200 | Accepts | Rejects | Change `x` to `x=` |
+| F-16 · empty query components | 132 | Accepts | Rejects | Remove the empty components |
+| F-17 · mixed-case amount key | 201 | Blocks with `AMBIGUOUS_PARAMETER_CASE` | Accepts with the payment amount unset | Change `Amount` to `amount` |
+| ZIP-302 · leading `0xF5` | 199 | `PRIVATE_USE` | `Memo::Future` reported as `RESERVED` | Change just the marker to `0xF7` |
+| **Total** | **931** | | | |
+
+For each differing URI, the [runner](../audit/zip321-diff/conformance.mjs) checks the observed error or field difference and reparses the control with both implementations. Unexpected Lab differences fail the run. The [snapshot](../audit/zip321-diff/conformance.json) records the counts under `labDifferences`. The controls are additional checks outside the 10,000 inputs.
+
+The [ZIP-302 reader rules](https://zips.z.cash/zip-0302#specification) distinguish `0xF5`, historically used by private agreement, from future formats. Lab's [legacy label](../src/zip302.ts) identifies the marker without interpreting its content. Both implementations preserve the bytes and return no display text. Neither the label nor the classification implies that the memo actually contains private data.
+
+### F-11 through F-14 · Amount, index and encoding findings
 
 | ID | Reduced input | Affected implementation and cause | Observed effect |
 | --- | --- | --- | --- |
@@ -184,14 +201,36 @@ Use the [public fixtures](../fixtures/zip321.json) for `S` (Sapling) and `T` (tr
 | F-12 | `zcash:?amount.01=1&address.1=T` | `@z-labs/zip321` accepts a zero-prefixed suffix, then converts it to a number. | Associates an invalid `.01` amount with recipient 1. It also interprets `amount.0` as unsuffixed. |
 | F-13 | `zcash:S?amount=%31` or `zcash:S?memo=%51Q` | `@z-labs/zip321` calls `decodeURIComponent` on every value before checking its type. | Accepts 100,000,000 zatoshi or memo byte `41`. Percent escapes are permitted in descriptive fields but excluded from these two productions. |
 | F-14 | `zcash:S?memo=+w`, `memo=/w` or `memo=A` | `@z-labs/zip321` catches Base64URL decoder failures and keeps the request. | Accepts standard alphabet symbols or an impossible one-character encoding. This extends F-01 beyond padding. |
-| F-15 | `zcash:S?label=%` | Rust accepts a bare percent sign as literal text. The grammar requires a complete percent escape. | Lab, Checkout and `zcash-zip321` reject. `@z-labs/zip321` throws a native `URIError` from `decodeURIComponent` in all 199 malformed-escape cases. |
-| F-16 | `zcash:S?x` or `zcash:S?&` | Rust requires an equals sign and a nonempty parameter name. | Rejects permitted optional flags and empty components. `@z-labs/zip321` also rejects the flag and Checkout rejects the empty components. |
-| F-17 | `zcash:S?Amount=1` | Rust, Checkout and `@z-labs/zip321` match lowercase keys only. [ABNF literal strings are case-insensitive](https://www.rfc-editor.org/rfc/rfc5234#section-2.3). | Those three accept with an unspecified amount. `zcash-zip321` reads 100,000,000 zatoshi. Lab deliberately blocks the ambiguity with `AMBIGUOUS_PARAMETER_CASE`. |
+
+### F-15 through F-17 · Grammar and implementation evidence
+
+Checked against the [pinned grammar](../fixtures/upstream/zip-0321.rst#L92-L131), [published ZIP-321 syntax](https://zips.z.cash/zip-0321#uri-syntax) and [forward compatibility rules](https://zips.z.cash/zip-0321#forward-compatibility). The [Node tests](../audit/zip321-diff/regression.test.mjs) exercise the distributed WASM and four JS implementations. The [native Rust tests](../audit/zip321-diff/rust-harness/tests/query_semantics.rs) also inspect `label()` and `other_params()`, which the WASM JSON omits.
+
+#### F-15 · Invalid syntax accepted
+
+`zcash:S?label=%` cannot satisfy the grammar. A label value is a sequence of `qchar` values. The only route for a percent sign is `pct-encoded`, which requires two following hexadecimal digits under [RFC 3986 §2.1](https://www.rfc-editor.org/rfc/rfc3986#section-2.1). The generic parameter production uses the same value grammar. ZIP-321 explicitly forbids accepting unparseable syntax.
+
+Rust permits a bare percent in its query scanner and leaves an incomplete escape literal. The native test shows that `label=%` and `label=%25` both produce the label `%`. Lab, Checkout and `zcash-zip321` reject the malformed form. `@z-labs/zip321` throws a native `URIError` in all 199 malformed-escape cases. All five accept the escaped control.
+
+#### F-16 · Valid syntax rejected
+
+- **`zcash:S?x`** matches `otherparam`. The entire equals-and-value suffix is optional. ZIP-321 recommends ignoring unrecognized non-required variables. Rust requires `=` for a parsed pair and accepts `?x=`. `@z-labs/zip321` also rejects the bare flag.
+- **`zcash:S?&`** matches two empty `zcashparam` components separated by `&`. The whole alternative list in `zcashparam` is optional. The lead address supplies the payment. Rust accepts a lone `?` but rejects `?&`, `?x=&` and `?&x=`. Checkout also rejects `?&`.
+
+These are compatibility restrictions relative to the grammar. ZIP-321's prohibition on accepting malformed input does not itself require accepting every grammatical URI.
+
+#### F-17 · Amount omitted from the payment despite successful parsing
+
+**Interoperability risk with overlapping grammar alternatives.** ZIP-321 contains no prose requiring case-sensitive parameter names. It cites [RFC 5234 §2.3](https://www.rfc-editor.org/rfc/rfc5234#section-2.3), under which quoted US-ASCII literals match case-insensitively. Consequently the key `Amount` matches the literal `"amount"`, and `Amount=1` matches `amountparam`. This rule concerns literal matching. It does not impose case folding on every extension name.
+
+The same input also matches the generic `otherparam` production. The [forward compatibility prose](../fixtures/upstream/zip-0321.rst#L425-L438) requires parsers to understand `amount` and recommends ignoring unknown optional variables. It gives no explicit precedence or case-normalization rule to resolve that overlap. The typed reading supports 1 ZEC. We report the differing payment interpretation without asserting a categorical MUST-level violation.
+
+For `zcash:S?Amount=1`, native Rust preserves `("Amount", "1")` in `other_params()` while `amount()` is `None`. A caller reading only the typed field sees an unspecified amount. Checkout and `@z-labs/zip321` also return an unspecified amount. `zcash-zip321` returns 100,000,000 zatoshi. [Lab deliberately rejects](../src/zip321.ts) this spelling to avoid choosing between conflicting wallet interpretations. All five return 100,000,000 zatoshi for lowercase `amount=1`.
 
 ### Additional reference and display differences
 
-- **Transparent zero.** `zcash:T?amount=0` produced `ZeroValuedTransparentOutput` in Rust. Lab previously accepted this input. This branch rejects an explicit zero for transparent recipients in both parsing and generation. Checkout and `@z-labs/zip321` still accept it. This is a payment constraint enforced by the reference, separate from the decimal grammar. An unspecified amount and a shielded zero remain allowed.
+- **Transparent zero.** `zcash:T?amount=0` produced `ZeroValuedTransparentOutput` in Rust. Lab previously accepted this input. Lab now rejects an explicit zero for transparent recipients in both parsing and generation. Checkout and `@z-labs/zip321` still accept it. This is a payment constraint enforced by the reference, separate from the decimal grammar. An unspecified amount and a shielded zero remain allowed.
 - **Memo display.** With `zcash:S?memo=9g`, Rust returns raw hex `f6`, false UTF-8 status and ZIP-302 `EMPTY`. Checkout requires UTF-8 and rejects the URI. `@z-labs/zip321` displays a replacement character. Similar behavior occurs for `9Q` (private-use marker), `9gE` (reserved) and `wA` (invalid UTF-8). Lab labels `0xF5` as private use where Rust reports a future format. No bytes changed.
 - **Unused bits.** Checkout and `@z-labs/zip321` decode both `memo=QR` and `memo=QQ` as hex `41`. Rust accepts only the canonical second spelling. [RFC 4648 §3.5](https://www.rfc-editor.org/rfc/rfc4648#section-3.5) gives decoders discretion over nonzero unused bits.
 
-All five parsers converted `0.1`, `0.29` and `19.99999999` to exactly 10,000,000, 29,000,000 and 1,999,999,999 zatoshi. The suite observed no rounding errors, recipient substitutions or raw memo byte changes in jointly accepted payments. Lab's 931 differences comprise 201 ambiguous amount keys, 200 optional flags, 132 empty query components, 199 malformed escapes and 199 private-use classifications.
+All five parsers converted `0.1`, `0.29` and `19.99999999` to exactly 10,000,000, 29,000,000 and 1,999,999,999 zatoshi. The suite observed no rounding errors, recipient substitutions or raw memo byte changes in jointly accepted payments.

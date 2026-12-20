@@ -8,6 +8,38 @@
     "shielded-zec-checkout": 2127,
     "@z-labs/zip321": 5287
   },
+  "labDifferences": {
+    "total": 931,
+    "acceptance": 732,
+    "classificationOnly": 199,
+    "byCategory": [
+      {
+        "rule": "bad-escape",
+        "uris": 199,
+        "explanation": "F-15 · Lab rejects a malformed percent escape that Rust accepts"
+      },
+      {
+        "rule": "optional-flag",
+        "uris": 200,
+        "explanation": "F-16 · Lab accepts an optional key without a value that Rust rejects"
+      },
+      {
+        "rule": "empty-pair",
+        "uris": 132,
+        "explanation": "F-16 · Lab accepts empty query components that Rust rejects"
+      },
+      {
+        "rule": "parameter-case",
+        "uris": 201,
+        "explanation": "F-17 · Lab blocks ambiguous key case while Rust leaves the amount unset"
+      },
+      {
+        "rule": "private-use",
+        "uris": 199,
+        "explanation": "ZIP-302 · Same bytes and no text, Lab PRIVATE_USE vs Rust RESERVED for 0xF5"
+      }
+    ]
+  },
   "sha256": "df2a2c3bd282a65f51134ae25c1c711809a44fa930fff1195ce71ce2d58f8a76",
   "byCause": {
     "Missing 21 million ZEC ceiling": [

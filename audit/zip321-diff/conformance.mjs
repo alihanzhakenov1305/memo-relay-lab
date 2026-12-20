@@ -75,7 +75,80 @@ function assertWire(uri, rust) {
   }
 }
 
-function evaluate(uri) {
+// A generator label alone cannot explain a mismatch. Check the actual error
+// or payment, then change only the feature under review and reparse both sides.
+const labCategories = {
+  'bad-escape': 'F-15 · Lab rejects a malformed percent escape that Rust accepts',
+  'optional-flag': 'F-16 · Lab accepts an optional key without a value that Rust rejects',
+  'empty-pair': 'F-16 · Lab accepts empty query components that Rust rejects',
+  'parameter-case': 'F-17 · Lab blocks ambiguous key case while Rust leaves the amount unset',
+  'private-use': 'ZIP-302 · Same bytes and no text, Lab PRIVATE_USE vs Rust RESERVED for 0xF5',
+};
+const labCounts = Object.fromEntries(Object.keys(labCategories).map(rule => [rule, 0]));
+
+function checkLabDifference(uri, rule, ref, lab, diff) {
+  const [head, query] = uri.split('?');
+  const parts = query.split('&');
+  let control;
+  switch (rule) {
+    case 'bad-escape':
+      assert.deepEqual(diff, ['rejected']);
+      assert.match(lab.error, /^\[INVALID_QUERY_ENCODING\]/);
+      assert.match(query, /(?:^|&)label=%(?![0-9a-f]{2})/i);
+      control = uri.replace('label=%', 'label=%25');
+      break;
+    case 'optional-flag':
+      assert.deepEqual(diff, ['accepted']);
+      control = uri.replace(/([?&]x[0-9a-f]*)(?=&|$)/, '$1=');
+      break;
+    case 'empty-pair': {
+      assert.deepEqual(diff, ['accepted']);
+      const kept = parts.filter(Boolean);
+      control = head + (kept.length ? '?' + kept.join('&') : '');
+      break;
+    }
+    case 'parameter-case':
+      assert.deepEqual(diff, ['rejected']);
+      assert.match(lab.error, /^\[AMBIGUOUS_PARAMETER_CASE\]/);
+      assert.equal(ref.payments.find(p => p.index === 0).amount, null);
+      control = uri.replace('Amount=', 'amount=');
+      break;
+    case 'private-use': {
+      assert.deepEqual(diff, ['classification']);
+      const markers = ref.payments.filter(p => p.memoBytesHex?.startsWith('f5'));
+      assert.equal(markers.length, 1);
+      const marker = markers[0];
+      const local = lab.payments.find(p => p.index === marker.index);
+      assert.equal(marker.memoKind, 'RESERVED');
+      assert.equal(local.memoKind, 'PRIVATE_USE');
+      assert.equal(local.memoText, null);
+      const bytes = Buffer.from(marker.memoBytesHex, 'hex');
+      bytes[0] = 0xf7;
+      const key = marker.index ? 'memo.' + marker.index : 'memo';
+      control = head + '?' + parts.map(part =>
+        part.startsWith(key + '=') ? key + '=' + bytes.toString('base64url') : part
+      ).join('&');
+      break;
+    }
+    default:
+      assert.fail('Unreviewed Lab difference for ' + rule + ' in ' + uri);
+  }
+  assert.notEqual(control, uri);
+  const fixed = normalizeRust(oracle(control));
+  assert.ok(fixed.accepted, control);
+  assert.deepEqual(differences(fixed, runMrl(control)), [], control);
+  if (rule === 'parameter-case') {
+    const amount = new URLSearchParams(query).get('Amount');
+    assert.equal(fixed.payments.find(p => p.index === 0).amount, String(BigInt(amount) * 100000000n));
+  } else if (rule !== 'private-use') {
+    // Adding "=" or removing empty components must preserve every payment.
+    // Escaping "%" must preserve Rust's measured payment fields too.
+    assert.deepEqual(differences(fixed, ref.accepted ? ref : lab), []);
+  }
+  labCounts[rule]++;
+}
+
+function evaluate(uri, rule) {
   const rust = oracle(uri);
   assertWire(uri, rust);
   const ref = normalizeRust(rust);
@@ -85,7 +158,10 @@ function evaluate(uri) {
     const result = parse(uri);
     results[name] = result;
     const diff = differences(ref, result);
-    if (diff.length) differencesByParser[name] = diff;
+    if (diff.length) {
+      differencesByParser[name] = diff;
+      if (name === 'memo-relay-lab' && rule) checkLabDifference(uri, rule, ref, result, diff);
+    }
   }
   // Fingerprint full live outputs, including rejections and every indexed field.
   const hash = createHash('sha256').update(JSON.stringify([uri, rust, results])).digest('hex');
@@ -126,7 +202,7 @@ const hashes = [];
 const totals = Object.fromEntries(Object.keys(parsers).map(name => [name, 0]));
 let differing = 0;
 for (const { uri, rule, minimal } of generate(seed)) {
-  const { hash, differencesByParser } = evaluate(uri);
+  const { hash, differencesByParser } = evaluate(uri, rule);
   hashes.push(hash);
   if (Object.keys(differencesByParser).length) differing++;
   for (const [parser, diffs] of Object.entries(differencesByParser)) {
@@ -142,7 +218,16 @@ for (const { uri, rule, minimal } of generate(seed)) {
 }
 assert.equal(hashes.length, count);
 assert.equal(new Set(hashes).size, count);
+const labDifferences = {
+  total: totals['memo-relay-lab'],
+  acceptance: totals['memo-relay-lab'] - labCounts['private-use'],
+  classificationOnly: labCounts['private-use'],
+  byCategory: Object.entries(labCounts).map(([rule, uris]) => ({ rule, uris, explanation: labCategories[rule] })),
+};
+assert.equal(Object.values(labCounts).reduce((sum, n) => sum + n, 0), labDifferences.total);
 console.log({ seed, count, differing, totals });
+console.log('Lab differences against Rust, one category per URI');
+for (const { uris, explanation } of labDifferences.byCategory) console.log(uris, explanation);
 
 // Simplify the generated context first. Then delete each nonessential query
 // pair to a fixed point, always retesting the same parser and field live.
@@ -181,7 +266,7 @@ for (const { uri } of generate(seed)) {
 }
 assert.equal(verified, count);
 const report = {
-  seed, count, differing, totals,
+  seed, count, differing, totals, labDifferences,
   sha256: createHash('sha256').update(hashes.join('\n')).digest('hex'),
   byCause,
 };

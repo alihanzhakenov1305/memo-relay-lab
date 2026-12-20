@@ -2,15 +2,22 @@
 
 **Did the memo arrive?** A wallet can parse a shielded payment request correctly and still show the recipient a different amount or memo. Memo Relay Lab compares the request with wallet B’s receipt, highlights changes and produces a redacted bug report. It separates a payload match from evidence of delivery and chain inclusion.
 
-The browser workbench runs locally; the optional CLI watcher is separate. There is no server, no account and no tracking, and it never asks for keys.
+The browser processes payment data locally. The optional CLI watcher runs separately. The page has no tracking and asks for neither an account nor keys.
 
 **Zcash Build Weekend Kazakhstan · Category VI · Developer Tools & Infrastructure**
 
 [![CI](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/alihanzhakenov1305/memo-relay-lab/actions/workflows/ci.yml) · [MIT license](LICENSE) · [NU8 ecosystem matrix](docs/nu8-ecosystem-matrix.md) · [Watcher audit](docs/watcher-nu8-audit.md)
 
-**Live Demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) — runs 100% client-side in your browser with zero external network requests after load.
+[Open the hosted demo](https://alihanzhakenov1305.github.io/memo-relay-lab/) · [Run this checkout locally](#4-installation)
 
 **Live Testnet NU8 results — `NEEDS_RECHECK`.** Three completed Testnet NU8 Ironwood runs are recorded in the [live verification matrix](#live-verification-and-compatibility-matrix) with exact wallet builds, Unicode details and verification axes. The shipped examples and screenshots are simulated.
+
+## ZIP-321 verification
+
+- **Live Rust `zip321 0.11.0` WASM oracle · 58.11 kB gzipped.** Open **ZIP-321 Inspector** to compare each recipient index, address, exact zatoshi amount and raw memo with Rust. The module loads from the same origin and runs entirely in the browser. The reference defaults to Testnet and can check Mainnet. The Workbench stays on Testnet.
+- **230/230 exact matches in Node.** The [audit](audit/zip321-diff/) runs the same WASM binary and four JavaScript parsers live. Each result matches its own saved output across 46 fixed URIs. Lab and Rust agree on all 46. Neither runtime needs Cargo.
+- **10,000 deterministic cases.** All five outputs replayed identically for every URI. The [report](audit/zip321-diff/conformance.json) groups 49 minimized parser-specific reproducers under 20 causes. [Findings F-01–F-17](docs/findings.md) distinguish specification issues from compatibility and display choices. [All 931 Lab differences are accounted for](docs/findings.md#why-lab-differs-on-931-uris).
+- **[429 passing automated checks](#6-testing)** across unit, watcher, browser and ZIP-321 regression suites.
 
 ![Simulated mismatch: the changed memo characters, the verdict and the redacted report controls](screenshots/v2-mismatch.png)
 
@@ -55,7 +62,7 @@ runbook. AI output is not evidence of a successful Testnet transfer.
   an unencrypted SQLite copy (`LOCAL_WALLET_DB` · `NEEDS_RECHECK`:
   `BOUND · RAW_BYTES_MATCH`); see
   [`docs/nu8-ecosystem-matrix.md`](docs/nu8-ecosystem-matrix.md). The
-  [ZIP-321 and ZIP-302 audit](docs/findings.md) compares five parsers across 46 URIs.
+  [parser audit](docs/findings.md) covers 46 fixed and 10,000 generated URIs.
 
 ## 2. Project Description
 
@@ -90,7 +97,7 @@ It also includes:
 | --- | --- | --- |
 | **ZIP-321** payment requests | Parser and generator for the supported ZIP-321 subset with integer zatoshi math, `memo` as unpadded Base64URL, `req-` parameters, duplicate detection and indexed batch inspection, and a case-insensitive scheme (`ZCASH:` is accepted with a warning). Checked against 13 official + 10 derived vectors. | [`src/zip321.ts`](src/zip321.ts) · [vectors](fixtures/zip321.json) |
 | **ZIP-316** Unified Addresses | The bundled WASM decoder checks supported address formats. It does not validate every ZIP-316 receiver type or address version. The workbench requires an **Orchard-only Testnet** receiver and compares the normalized encoding with the re-encoded Orchard receiver. | [`src/address.ts`](src/address.ts) |
-| **ZIP-302** memo encoding | Classifies memos as text, empty, arbitrary or reserved, following `Memo::try_from` in the pinned librustzcash, and reports the trailing zero bytes that wallets strip. | [`src/zip302.ts`](src/zip302.ts) |
+| **ZIP-302** memo encoding | Checks text and padding, distinguishes empty and binary memos, and labels legacy `0xF5` separately from future formats. | [`src/zip302.ts`](src/zip302.ts) |
 | **NU8** network upgrade | Testnet activation height **4,726,000** ([ZIP 280](https://zips.z.cash/zip-0280)) and branch **42e13092** ([Foundation notice](https://forum.zcashcommunity.com/t/nu8-update/60063)). Observations below the activation height are flagged `PRE_NU8`. | [`src/reconcile.ts`](src/reconcile.ts) |
 | **lightwalletd** | [`check-nu8.mjs`](scripts/check-nu8.mjs) calls the read-only `GetLightdInfo` gRPC method on public Testnet servers and checks the chain name, branch ID and height. | [`scripts/check-nu8.mjs`](scripts/check-nu8.mjs) |
 | **zcash-devtool** | The watcher runs the non-spending wallet commands `get-info → sync → enhance → list-tx --mode csv` against wallet B and parses the exact CSV byte contract of the pinned revision [8e760fe8](https://github.com/zcash/zcash-devtool/tree/8e760fe8bdf0783dbb9d681a2bcd2041dd4e93ce). | [`scripts/local-watcher.mjs`](scripts/local-watcher.mjs) · [audit](docs/watcher-nu8-audit.md) |
@@ -211,26 +218,30 @@ Keep rechecks for one wallet B account in the same Workbench run. A zero-row SQL
 
 ## 6. Testing
 
+**429 automated checks passed** on Windows with Node 24. The total includes 417 checks in `verify` and 12 standalone ZIP-321 regressions. Build, SQL, differential comparisons and optional native Rust tests are reported separately.
+
 ```sh
-npx playwright install chromium   # one-time browser install for E2E
-npm run verify                    # everything below, in the same order as CI
+# After npm ci
+npx playwright install chromium
+npm run verify
+
+# Standalone parser checks
+npm --prefix audit/zip321-diff ci
+npm run audit:zip321
+npm run test:zip321
+npm run conformance:zip321
 ```
 
-| Command | What it covers | Result on Windows, Node 24 |
-| --- | --- | --- |
-| `npm run typecheck` | Strict TypeScript, erasable syntax only, so Node can run the shared modules directly | Passed |
-| `npm run build` | Typecheck plus production build | Passed |
-| `npm test` | 375 Vitest unit tests: ZIP-321 vectors, address checks (including F-10 UA case handling), ZIP-302 (including `0xF5` legacy/private-use), the privacy guard, reconciliation and diagnostics, exports and promotion | 375 passed, 0 skipped |
-| `npm run test:watcher` | 7 watcher audit checks over synthetic CSV and a mock `zcash-devtool` | 7 passed, 0 skipped |
-| `npm run test:zkool-sql` | Standalone read-only SQL verification for ZKool `6.40.1+416` against a 100% synthetic SQLite fixture (`node:sqlite`) | Passed |
-| `npm run audit:zip321` | Live Rust WASM and four JS parsers on 46 URIs. Run `npm --prefix audit/zip321-diff ci` after the root install. No Cargo needed. | All 230 results match |
-| `npm run test:zip321` | Network, memo, index and amount regressions | 12 passed |
-| `npm run conformance:zip321` | [Seeded comparisons](audit/zip321-diff/) and [findings](docs/findings.md) | 10,000 identical replays |
-| `npx playwright install chromium` then `npm run test:e2e` | 35 browser tests at 320, 375 and 1440 px: local WASM, keyboard focus, drag and drop, redaction, downloads, clipboard, Unicode memos, the stress pack, and **no external requests** | 35 passed, 0 skipped |
+| Command | Scope | Result |
+| --- | --- | ---: |
+| `npm run verify` | Typecheck, production build, unit (375), watcher (7), Chromium (35) and synthetic [ZKool SQL](scripts/zkool-sql/verify.mjs) verification | 417 passed, build and SQL passed |
+| `npm run audit:zip321` | Five live parsers × 46 fixed URIs, every payment by index | 230/230 matched saved outputs |
+| `npm run test:zip321` | Network, memo, index, amount and query regressions | 12 passed |
+| `npm run conformance:zip321` | Seeded generation, reduction and replay | 10,000/10,000 reproduced |
 
-[GitHub Actions](.github/workflows/ci.yml) runs `build`, `test`, `test:watcher`, `test:zkool-sql`, and `test:e2e` on Node 24 and 26 for pushes to `main` and `judge-ready`, pull requests, and manual `workflow_dispatch` runs, and fails if a test writes to tracked files. (`npm run audit:zip321` is standalone and is **not** run by `npm run verify` or CI.) To refresh the README screenshots, run `npm run screenshots`.
+[CI](.github/workflows/ci.yml) runs the verification steps on Node 24 and 26. The three ZIP-321 commands run separately from CI and `verify`. The [audit guide](audit/zip321-diff/) also documents three optional native Rust checks for F-15–F-17.
 
-The watcher tests use synthetic CSV, mock executables and portable JSON rows. The SQLite integration case runs under `npm test` against a temporary database. Local runs include it when the sqlite3 CLI is available. CI and the [Pages build](.github/workflows/deploy-pages.yml) require the CLI. Pages runs typechecking, unit tests and watcher tests before building the bundle. These tests do not establish real signing, delivery or node behaviour.
+The watcher integration test uses a temporary SQLite database. It runs locally when the `sqlite3` CLI is available. CI and [Pages](.github/workflows/deploy-pages.yml) require the CLI. Tests use synthetic or public data and cannot establish wallet delivery. Refresh screenshots with `npm run screenshots`.
 
 ## 7. Project Limitations
 
@@ -251,9 +262,9 @@ The watcher tests use synthetic CSV, mock executables and portable JSON rows. Th
 
 The walkthrough video (up to three minutes) will be linked in the buildz.cash submission and Telegram post during Build Weekend (December 19–20).
 
-- **Live demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) (GitHub Pages static `dist/`, 100% client-side with zero external network requests; use `npm run preview` locally or Cloudflare Pages / Netlify for `dist/_headers` HTTP headers)
+- **Live demo:** [https://alihanzhakenov1305.github.io/memo-relay-lab/](https://alihanzhakenov1305.github.io/memo-relay-lab/) (GitHub Pages static `dist/`, client-side processing with same-origin assets)
 - **Screenshots:** [Simulated mismatch](screenshots/v2-mismatch.png) · [Simulated match](screenshots/v2-match.png) · [ZIP-321 inspector](screenshots/v2-inspector.png) · [Stress pack](screenshots/v2-stress-pack.png)
 
 ### Attribution
 
-Kris Nuttycombe and Daira-Emma Hopwood wrote ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy's readiness notes supplied the public decoder fixture. The 13 official + 10 derived vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. The BIP-39 English wordlist comes from [bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt), BIP-39 (MIT). The Inspector also loads the [Rust ZIP-321 parser](wasm/zip321-oracle/) locally to check recipients, exact amounts and memo bytes. Runtime dependencies are React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), and @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). The Inter typeface by Rasmus Andersson is bundled from @fontsource-variable/inter 5.3.2 under the SIL Open Font License 1.1 and served from the same origin, so the page looks the same on Windows, Linux and macOS without an external request. [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy's notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Lockfile](package-lock.json)
+Kris Nuttycombe and Daira-Emma Hopwood wrote ZIP-321, with credit to Francisco Gindre. The pinned specification is MIT-licensed. Nozy's readiness notes supplied the public decoder fixture. The 13 official + 10 derived vectors are reproducible with `node scripts/extract-zip321-fixtures.mjs`. The BIP-39 English wordlist comes from [bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt), BIP-39 (MIT). The [Rust WASM oracle](wasm/zip321-oracle/) pins `zip321 0.11.0`. Runtime dependencies are React and React DOM 19.3.1 and qrcode 1.5.4 (MIT), and @elemental-zcash/zaddr_wasm_parser 0.2.0 (MIT or Apache-2.0). The Inter typeface by Rasmus Andersson is bundled from @fontsource-variable/inter 5.3.2 under the SIL Open Font License 1.1 and served from the same origin, so the page looks the same on Windows, Linux and macOS without an external request. [Pinned specification](fixtures/upstream/zip-0321.rst) · [Nozy's notes](https://github.com/LEONINE-DAO/Nozy-wallet/blob/master/docs/reference/IRONWOOD_WALLET_READINESS.md) · [Vectors](fixtures/zip321.json) · [Lockfile](package-lock.json)

@@ -68,7 +68,16 @@ test('typed fields cannot be percent encoded', () => {
 test('amount key case changes the requested value across parsers', () => {
   const uri = request('Amount=1');
   assert.equal(parse(uri).payments[0].amountZatoshi, null);
+  for (const parser of [checkout, labs]) {
+    const mixed = parser(uri);
+    assert.equal(mixed.accepted, true);
+    assert.equal(mixed.amount, null);
+  }
   assert.equal(runZcashZip321(uri).amount, '100000000');
+  const control = request('amount=1');
+  assert.equal(parse(control).payments[0].amountZatoshi, '100000000');
+  for (const parser of [runMrl, checkout, labs, runZcashZip321])
+    assert.equal(parser(control).amount, '100000000');
   assert.match(runMrl(uri).error, /AMBIGUOUS_PARAMETER_CASE/);
 });
 
@@ -100,14 +109,23 @@ test('malformed escape triggers a native URIError in Z-Labs but passes Rust', ()
   const uri = request('label=%');
   assert.equal(parse(uri).accepted, true);
   assert.equal(labs(uri).exception, 'URIError');
-  assert.equal(runMrl(uri).accepted, false);
+  assert.match(runMrl(uri).error, /INVALID_QUERY_ENCODING/);
+  for (const parser of [checkout, runZcashZip321]) assert.equal(parser(uri).accepted, false);
+  for (const parser of [parse, runMrl, labs, checkout, runZcashZip321])
+    assert.equal(parser(request('label=%25')).accepted, true);
 });
 
 test('optional parameters and empty query components', () => {
-  for (const q of ['x', '&']) {
+  for (const q of ['x', '&', '&x=', 'x=&']) {
     const uri = request(q);
-    assert.equal(parse(uri).accepted, false);
+    assert.equal(parse(uri).errorKind, 'ParseError');
     assert.equal(runMrl(uri).accepted, true);
     assert.equal(runZcashZip321(uri).accepted, true);
   }
+  for (const q of ['', 'x=']) {
+    assert.equal(parse(request(q)).accepted, true);
+    assert.equal(runMrl(request(q)).accepted, true);
+  }
+  assert.equal(labs(request('x')).accepted, false);
+  assert.equal(checkout(request('&')).accepted, false);
 });

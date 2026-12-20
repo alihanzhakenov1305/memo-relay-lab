@@ -29,3 +29,13 @@ The runner regenerates and replays the entire corpus and checks a digest for eac
 - Explore a different seed with `npm run conformance:zip321 -- --seed=42`. This checks repeatability without comparing to the default snapshot.
 - After reviewing intentional changes, refresh the default snapshot with `npm run conformance:zip321 -- --write-results`.
 - [regression.test.mjs](regression.test.mjs) pins individual results, including network mismatches and exact memo and amount values.
+
+The `labDifferences` section counts each differing Lab URI once. The runner checks its actual rejection or classification, then changes the triggering feature and requires Lab and Rust to agree on the control. A new unreviewed Lab difference fails the run, including when refreshing the snapshot.
+
+## Optional native cross-check
+
+The [three Rust tests](rust-harness/tests/query_semantics.rs) call `TransactionRequest::from_uri` directly for F-15–F-17. They inspect the decoded label and extension parameters outside the WASM JSON contract. Only this optional command requires Cargo.
+
+```sh
+cargo test --locked --manifest-path audit/zip321-diff/rust-harness/Cargo.toml --test query_semantics
+```
