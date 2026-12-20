@@ -44,20 +44,27 @@ Our compiled `zip321_oracle` WASM is byte-reproducible. [check-paths.py](wasm/zi
 
 | Name | Role |
 | --- | --- |
-| [Alikhan](https://github.com/alihanzhakenov1305) | Project lead: architecture, reconciliation engine, local watcher, privacy/CSP model, live QA and CI/CD |
-| Mukhidin | Initial ZIP-321, UI, docs and test coverage on the `judge-ready` branch |
-| Adil | Demo video, presentation and buildz.cash submission packaging (non-code) |
+| [Alikhan](https://github.com/alihanzhakenov1305) | Lead & primary builder: architecture, Rust zip321 0.11.0 WASM oracle, 8-parser ecosystem audit & 10,000-case conformance suite, live NU8 Testnet verification, UI engineering & reconciliation engine, local watcher, privacy/CSP model, automated test suite (442 checks), CI/CD, demo video production, and submission |
+| Adil | Team coordination and demo voiceover generation assistance (non-code) |
+| Mukhidin | Early UI styling and visual polish on the initial judge-ready branch |
+
+| Field | Details |
+| --- | --- |
+| Project | Memo Relay Lab |
+| Event | Zcash Build Weekend Kazakhstan, 19–20 December 2026 |
+| Category | Category VI: Developer Tools & Infrastructure |
+| License | [MIT](LICENSE) |
 
 The buildz.cash submission form provides the final submission commit SHA.
 
 ### AI Usage Disclosure
 
-We used OpenAI Codex and other language-model tools to scaffold the initial
-implementation, draft tests and documentation, and help cross-check sources.
-We used Anthropic Claude Code to assist with the December 16 changes, including
-parser and watcher fixes, diagnostics, UI work, and documentation. We also used
-an OpenAI assistant for a second-pass audit and to draft the verification
-runbook. AI output is not evidence of a successful Testnet transfer.
+We used OpenAI Codex and other AI tools for the initial implementation, tests,
+documentation and source checks. Anthropic Claude Code assisted with the
+December 16 parser, watcher and UI changes. During Build Weekend (December 19–20),
+we used AI tools to help build the Rust ZIP-321 WASM oracle, audit eight parsers
+across 10,000 conformance cases, review verification results and produce the
+demo video, including its voiceover. AI output is not evidence of a successful Testnet transfer.
 
 ### Development Timeline (Pre-Hackathon vs. Build Weekend Dec 19–20)
 
